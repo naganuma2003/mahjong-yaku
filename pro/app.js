@@ -681,7 +681,7 @@ function filteredPlayers() {
   }
   function chkRecent(p) {
     if (!state.recentActive) return null;
-    const RECENT_CUTOFF = 2026 - 5;
+    const RECENT_CUTOFF = new Date().getFullYear() - 5;
     const yrs = (p.records || []).map(r => termToYear(r.orgId || p.org, r.term))
       .concat((p.wrecords || []).map(r => wTermToYear(p.wleague || {}, r.term)))
       .filter(y => y > 1000);
@@ -3099,7 +3099,8 @@ function showPlaceholder() {
       if (m.broadcast) titleMatchSection += '<div style="font-size:10px;color:var(--muted);margin-bottom:3px">📺 ' + m.broadcast + '</div>';
       titleMatchSection += '<div class="recent-list" style="margin-bottom:4px">';
       (m.players||[]).forEach(name => {
-        const pp = DATA.players.find(x => x.name === name);
+        const nn = name.replace(/\s/g, "");
+        const pp = DATA.players.find(x => x.name === name || x.name.replace(/\s/g, "") === nn);
         if (pp) titleMatchSection += '<button class="recent-btn" data-id="' + pp.id + '" style="font-size:11px">' + name + '</button>';
         else titleMatchSection += '<span style="font-size:11px;padding:2px 6px;background:var(--bg);border-radius:4px;margin:2px">' + name + '</span>';
       });
@@ -3396,7 +3397,7 @@ showPlaceholder();
   }
   // ?sort=ソートキー でソートを初期化
   const sort = params.get("sort");
-  const validSorts = ["name","recent","debut","records","tier","playoff","pts","avgpts","avgrank","totalpts","career","titles"];
+  const validSorts = ["name","recent","debut","records","tier","playoff","pts","avgpts","avgrank","totalpts","career","titles","recentavg","xfollow","ytfollow","igfollow"];
   if (sort && validSorts.includes(sort)) {
     state.sort = sort;
     document.getElementById("sortSelect").value = sort;
