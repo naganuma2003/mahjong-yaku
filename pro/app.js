@@ -1178,7 +1178,7 @@ function renderList() {
   }
   // フィルター状態をタイトル・URLに反映（選手詳細非表示時）
   if (!state.selectedId) {
-    document.title = filterTags.length ? filterTags.join("・") + " - 麻雀プロ検索" : "麻雀プロ検索";
+    document.title = filterTags.length ? filterTags.map(t => t.label || t).join("・") + " - 麻雀プロ検索" : "麻雀プロ検索";
     const params = new URLSearchParams();
     if (state.query) params.set("q", state.query);
     if (state.org !== "all") params.set("org", state.org);
@@ -3077,10 +3077,55 @@ function showPlaceholder() {
     quickTags.map(t => '<button class="recent-btn quick-tag" data-qt="' + t.type + '" data-ql="' + t.label + '">' + t.label + '</button>').join('') +
     '</div></div>';
 
+  // タイトル戦日程セクション
+  let titleMatchSection = "";
+  if (DATA.titleMatches && DATA.titleMatches.length) {
+    const now = new Date();
+    const matches = DATA.titleMatches.slice().sort((a, b) => {
+      const aNext = (a.schedule||[]).find(s => new Date(s.date) >= now) || a.schedule[a.schedule.length-1];
+      const bNext = (b.schedule||[]).find(s => new Date(s.date) >= now) || b.schedule[b.schedule.length-1];
+      return new Date(aNext.date) - new Date(bNext.date);
+    });
+    titleMatchSection = '<div class="recent-section"><div class="recent-head">🏅 タイトル戦日程</div>';
+    matches.forEach(m => {
+      const org = ORGS[m.orgId] || {};
+      const statusLabel = m.status === "ongoing" ? '<span style="color:#e67e22;font-weight:bold;font-size:10px">● 開催中</span>'
+        : m.status === "completed" ? '<span style="color:#27ae60;font-size:10px">✓ 終了</span>'
+        : '<span style="color:#3498db;font-size:10px">○ 開催予定</span>';
+      titleMatchSection += '<div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin:6px 0">';
+      titleMatchSection += '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">';
+      titleMatchSection += '<strong style="font-size:12px">' + m.name + '</strong>' + statusLabel;
+      titleMatchSection += '</div>';
+      if (m.broadcast) titleMatchSection += '<div style="font-size:10px;color:var(--muted);margin-bottom:3px">📺 ' + m.broadcast + '</div>';
+      titleMatchSection += '<div class="recent-list" style="margin-bottom:4px">';
+      (m.players||[]).forEach(name => {
+        const pp = DATA.players.find(x => x.name === name);
+        if (pp) titleMatchSection += '<button class="recent-btn" data-id="' + pp.id + '" style="font-size:11px">' + name + '</button>';
+        else titleMatchSection += '<span style="font-size:11px;padding:2px 6px;background:var(--bg);border-radius:4px;margin:2px">' + name + '</span>';
+      });
+      titleMatchSection += '</div>';
+      titleMatchSection += '<div style="display:flex;flex-wrap:wrap;gap:4px">';
+      (m.schedule||[]).forEach(s => {
+        if (!s.date || s.date.includes("00")) return;
+        const d = new Date(s.date);
+        const dayNames = ["日","月","火","水","木","金","土"];
+        const dateStr = (d.getMonth()+1) + '/' + d.getDate() + '(' + dayNames[d.getDay()] + ')';
+        const isPast = d < now;
+        const isToday = d.toDateString() === now.toDateString();
+        const style = isToday ? 'background:#e67e22;color:#fff;font-weight:bold' : isPast ? 'opacity:0.5;text-decoration:line-through' : 'background:var(--bg)';
+        titleMatchSection += '<span style="font-size:10px;padding:2px 6px;border-radius:4px;' + style + '">' + s.label + ' ' + dateStr + (s.time ? ' ' + s.time : '') + '</span>';
+      });
+      titleMatchSection += '</div>';
+      if (m.note) titleMatchSection += '<div style="font-size:9px;color:var(--muted);margin-top:3px">' + m.note + '</div>';
+      titleMatchSection += '</div>';
+    });
+    titleMatchSection += '</div>';
+  }
+
   if (state.sort !== "name") {
     renderRanking();
   } else {
-    el.detail.innerHTML = '<div class="placeholder">← 選手を選択してください</div>' + statBar + recent + favSection + orgTopSection + birthdaySection + dailySection + pickupSection + ongoingSection + quickSection;
+    el.detail.innerHTML = '<div class="placeholder">← 選手を選択してください</div>' + statBar + recent + favSection + orgTopSection + birthdaySection + dailySection + titleMatchSection + pickupSection + ongoingSection + quickSection;
   }
   el.detail.querySelectorAll(".recent-btn[data-id]").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -3404,7 +3449,7 @@ if (window.innerWidth > 760 && !location.search) {
 }
 
 // --- 管理モード: ?admin=1 で最高リーグのcategory編集 ---
-if (params.get("admin") === "1") {
+if (new URLSearchParams(location.search).get("admin") === "1") {
   (function() {
     const TOP_TIERS = { kyokai: "A1", renmei: "A1", saikouisen: "A1" };
     const edits = {};
