@@ -3514,6 +3514,159 @@ if (new URLSearchParams(location.search).get("admin") === "1") {
   })();
 }
 
+// === カレンダー機能 ===
+const calState = { year: new Date().getFullYear(), month: new Date().getMonth(), selectedDate: null, hiddenIds: new Set() };
+
+function openCalendar() {
+  document.getElementById("calendarOverlay").style.display = "";
+  renderCalendar();
+}
+function closeCalendar() {
+  document.getElementById("calendarOverlay").style.display = "none";
+}
+
+function buildCalendarIndex() {
+  const idx = {};
+  (DATA.calendarEvents || []).forEach(ev => {
+    (ev.dates || []).forEach(d => {
+      if (!idx[d]) idx[d] = [];
+      idx[d].push(ev);
+    });
+  });
+  return idx;
+}
+
+function renderCalendar() {
+  const wrap = document.getElementById("calendarContent");
+  const y = calState.year, m = calState.month;
+  const monthNames = ["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"];
+  const dowLabels = ["日","月","火","水","木","金","土"];
+  const today = new Date(); today.setHours(0,0,0,0);
+  const todayStr = today.getFullYear() + "-" + String(today.getMonth()+1).padStart(2,"0") + "-" + String(today.getDate()).padStart(2,"0");
+  const firstDay = new Date(y, m, 1);
+  const startDow = firstDay.getDay();
+  const daysInMonth = new Date(y, m + 1, 0).getDate();
+  const calIdx = buildCalendarIndex();
+  const events = DATA.calendarEvents || [];
+
+  let html = '<div class="cal-nav">';
+  html += '<button class="cal-nav-btn" onclick="calPrev()">◀ 前月</button>';
+  html += '<span class="cal-month-label">' + y + '年 ' + monthNames[m] + '</span>';
+  html += '<button class="cal-today-btn" onclick="calToday()">今月</button>';
+  html += '<button class="cal-nav-btn" onclick="calNext()">翌月 ▶</button>';
+  html += '</div>';
+
+  html += '<div class="cal-legend">';
+  events.forEach(ev => {
+    const dimmed = calState.hiddenIds.has(ev.id) ? " dimmed" : "";
+    html += '<span class="cal-legend-item' + dimmed + '" data-cal-id="' + ev.id + '"><span class="cal-legend-dot" style="background:' + ev.color + '"></span>' + ev.label + '</span>';
+  });
+  html += '</div>';
+
+  html += '<div class="cal-grid">';
+  dowLabels.forEach((d, i) => {
+    const cls = i === 0 ? " sun" : i === 6 ? " sat" : "";
+    html += '<div class="cal-dow' + cls + '">' + d + '</div>';
+  });
+  for (let i = 0; i < startDow; i++) html += '<div class="cal-cell empty"></div>';
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dateStr = y + "-" + String(m+1).padStart(2,"0") + "-" + String(day).padStart(2,"0");
+    const dow = (startDow + day - 1) % 7;
+    const isToday = dateStr === todayStr;
+    const isPast = new Date(y, m, day) < today;
+    const dayEvents = (calIdx[dateStr] || []).filter(ev => !calState.hiddenIds.has(ev.id));
+    const hasEvent = dayEvents.length > 0;
+    let cls = "cal-cell";
+    if (isToday) cls += " today";
+    if (isPast && !isToday) cls += " past";
+    if (hasEvent) cls += " has-event";
+    const isSelected = calState.selectedDate === dateStr;
+    if (isSelected) cls += " today";
+    const dayCls = dow === 0 ? " sun" : dow === 6 ? " sat" : "";
+    html += '<div class="' + cls + '" data-date="' + dateStr + '">';
+    html += '<div class="cal-day' + dayCls + '">' + day + '</div>';
+    if (dayEvents.length <= 2) {
+      dayEvents.forEach(ev => {
+        html += '<div class="cal-event-label" style="background:' + ev.color + '">' + ev.label + '</div>';
+      });
+    } else {
+      html += '<div class="cal-dots">';
+      dayEvents.forEach(ev => {
+        html += '<span class="cal-dot" style="background:' + ev.color + '" title="' + ev.label + '"></span>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+  }
+  const totalCells = startDow + daysInMonth;
+  const remaining = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+  for (let i = 0; i < remaining; i++) html += '<div class="cal-cell empty"></div>';
+  html += '</div>';
+
+  html += '<div id="calDetail"></div>';
+  wrap.innerHTML = html;
+
+  wrap.querySelectorAll(".cal-cell.has-event").forEach(cell => {
+    cell.addEventListener("click", function() {
+      calState.selectedDate = this.dataset.date;
+      renderCalendarDetail(this.dataset.date, calIdx);
+      wrap.querySelectorAll(".cal-cell").forEach(c => c.classList.remove("selected"));
+      this.classList.add("selected");
+    });
+  });
+  wrap.querySelectorAll(".cal-legend-item").forEach(item => {
+    item.addEventListener("click", function() {
+      const id = this.dataset.calId;
+      if (calState.hiddenIds.has(id)) calState.hiddenIds.delete(id);
+      else calState.hiddenIds.add(id);
+      renderCalendar();
+    });
+  });
+
+  if (calState.selectedDate) {
+    const selectedCell = wrap.querySelector('.cal-cell[data-date="' + calState.selectedDate + '"]');
+    if (selectedCell && selectedCell.classList.contains("has-event")) {
+      renderCalendarDetail(calState.selectedDate, calIdx);
+    }
+  } else {
+    renderCalendarDetail(todayStr, calIdx);
+  }
+}
+
+function renderCalendarDetail(dateStr, calIdx) {
+  const el = document.getElementById("calDetail");
+  if (!el) return;
+  const dayEvents = (calIdx[dateStr] || []).filter(ev => !calState.hiddenIds.has(ev.id));
+  const d = new Date(dateStr.replace(/-/g, "/"));
+  const dowNames = ["日","月","火","水","木","金","土"];
+  const dateLabel = d.getFullYear() + "年" + (d.getMonth()+1) + "月" + d.getDate() + "日(" + dowNames[d.getDay()] + ")";
+
+  if (!dayEvents.length) {
+    el.innerHTML = '<div class="cal-detail"><div class="cal-detail-head">' + dateLabel + '</div><div style="color:var(--muted);font-size:13px;padding:8px 0">この日のイベントはありません</div></div>';
+    return;
+  }
+
+  let html = '<div class="cal-detail"><div class="cal-detail-head">' + dateLabel + '</div>';
+  dayEvents.forEach(ev => {
+    html += '<div class="cal-detail-item">';
+    html += '<span class="cal-detail-dot" style="background:' + ev.color + '"></span>';
+    html += '<div class="cal-detail-info">';
+    html += '<div class="cal-detail-label">' + ev.label + '</div>';
+    let meta = [];
+    if (ev.time) meta.push(ev.time + '〜');
+    if (ev.broadcast) meta.push('📺 ' + ev.broadcast);
+    if (ev.note) meta.push(ev.note);
+    if (meta.length) html += '<div class="cal-detail-meta">' + meta.join(' / ') + '</div>';
+    html += '</div></div>';
+  });
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+function calPrev() { calState.month--; if (calState.month < 0) { calState.month = 11; calState.year--; } calState.selectedDate = null; renderCalendar(); }
+function calNext() { calState.month++; if (calState.month > 11) { calState.month = 0; calState.year++; } calState.selectedDate = null; renderCalendar(); }
+function calToday() { const t = new Date(); calState.year = t.getFullYear(); calState.month = t.getMonth(); calState.selectedDate = null; renderCalendar(); }
+
 // 検索プレースホルダーを循環表示（AND検索の使い方をヒント）
 (function() {
   const hints = ["名前・タイトル・団体で検索…", "例: 瀬戸熊", "例: 連盟 A1", "例: 最高位 決定戦", "例: 田中", "例: 雀王", "例: 協会 B1", "例: RMU", "例: 協会 A2（ティア名で検索可）"];
