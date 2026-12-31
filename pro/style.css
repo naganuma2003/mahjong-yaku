@@ -856,3 +856,14 @@ html.force-dark .fn-seed { background: #3a3d48; color: #ccc; }
   #finalsBtn, #gridBtn, #calendarBtn, #mleagueBtn, #followersBtn { padding: 5px 5px; font-size: 11.5px; }
   .header-actions { gap: 3px; }
 }
+
+/* 選手写真（Wikimedia Commons の自由ライセンス画像） */
+.profile-card::after { content: ""; display: block; clear: both; }
+.profile-photo { float: right; width: 120px; margin: 0 0 8px 14px; text-align: center; }
+.profile-photo img { width: 120px; height: 150px; object-fit: cover; object-position: center 20%; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); display: block; }
+.profile-photo figcaption { font-size: 9.5px; color: var(--muted); margin-top: 3px; line-height: 1.3; word-break: break-all; }
+.pthumb { vertical-align: middle; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; object-position: center 20%; margin-right: 6px; flex-shrink: 0; border: 1px solid var(--border); }
+@media (max-width: 760px) {
+  .profile-photo { width: 92px; margin-left: 10px; }
+  .profile-photo img { width: 92px; height: 115px; }
+}

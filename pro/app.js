@@ -1429,8 +1429,9 @@ function renderList() {
     if (titleParts.length) li.title = titleParts.join(" / ");
     const rankMedal = showRank && listIdx < 3 ? ["🥇","🥈","🥉"][listIdx] : null;
     const rankNum = showRank ? '<span class="list-rank" title="' + (listIdx + 1) + '位">' + (rankMedal || (listIdx + 1)) + '</span>' : "";
+    const ph = playerPhoto(p);
     li.innerHTML =
-      rankNum + '<span class="pname">' + highlightName(p.name, _qTerms) + (isDeceased(p) ? '<span class="deceased-mark" title="故人">故</span>' : '') + "</span>" +
+      rankNum + '<span class="pname">' + (ph ? '<img class="pthumb" loading="lazy" alt="" src="' + escapeHtml(ph.url) + '" onerror="this.remove()">' : '') + highlightName(p.name, _qTerms) + (isDeceased(p) ? '<span class="deceased-mark" title="故人">故</span>' : '') + "</span>" +
       '<span class="pright">' +
       '<span class="porg' + (isTransfer ? " transfer" : "") + '">' +
       (curOrg ? curOrg.shortName : "") + (isTransfer ? "↩" : "") + "</span>" +
@@ -2366,10 +2367,15 @@ function stat(num, lbl, title) {
          '</div><div class="lbl">' + lbl + "</div></div>";
 }
 
+function playerPhoto(p) { return (window.MJ_PHOTOS && window.MJ_PHOTOS[p.id]) || null; }
+
 function renderProfile(p) {
   const pf = p.profile;
   if (!pf) return "";
   let html = '<div class="profile-card">';
+  const ph = playerPhoto(p);
+  if (ph) html += '<figure class="profile-photo"><a href="' + escapeHtml(ph.page) + '" target="_blank" rel="noopener" title="画像の出典（Wikimedia Commons）"><img src="' + escapeHtml(ph.url) + '" alt="' + escapeHtml(p.name) + '" onerror="this.closest(\'figure\').remove()"></a>' +
+    '<figcaption>📷 ' + escapeHtml(ph.artist || "Wikimedia Commons") + ' / ' + escapeHtml(ph.license) + '</figcaption></figure>';
   if (pf.nickname) html += '<div class="profile-nickname">' + pf.nickname + '</div>';
 
   html += '<div class="profile-grid">';
