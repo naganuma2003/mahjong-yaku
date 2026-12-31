@@ -265,15 +265,23 @@ function renderMLTab(keepScroll) {
   const sc = overlay ? overlay.scrollTop : 0;
   content.innerHTML = _mlTab === "followers" ? renderTeamFollowers() : renderMLeagueMatrix();
   _mlBindPlayerLinks(content);
-  const m = document.getElementById("mlTabMatrix"), f = document.getElementById("mlTabFollowers");
-  if (m && f) { m.classList.toggle("active", _mlTab === "matrix"); f.classList.toggle("active", _mlTab === "followers"); }
+  const title = document.getElementById("mlTitle");
+  if (title) title.textContent = _mlTab === "followers" ? "👥 チーム別フォロワー" : "🀄 Mリーグ変遷";
   if (overlay) overlay.scrollTop = keepScroll ? sc : 0;
 }
 function switchMLTab(tab) {
   _mlTab = tab;
   renderMLTab();
 }
+function openTeamFollowersPage() {
+  _mlTab = "followers";
+  renderMLTab();
+  document.getElementById("mleagueOverlay").style.display = "block";
+  document.body.style.overflow = "hidden";
+  window.scrollTo(0, 0);
+}
 function openMLeaguePage() {
+  _mlTab = "matrix";
   renderMLTab();
   document.getElementById("mleagueOverlay").style.display = "block";
   document.body.style.overflow = "hidden";

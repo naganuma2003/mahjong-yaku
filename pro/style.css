@@ -95,13 +95,13 @@ html.force-dark mark.hl { background: #4a4010; color: #f0d060; }
   html.force-light .p-pts.neg { color: #c0392b; }
 }
 
-.header-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.header-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .dark-toggle-btn { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; font-size: 14px; cursor: pointer; color: var(--muted); }
 .dark-toggle-btn:hover { border-color: var(--accent); }
 .mleague-btn { background: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 18px; font-size: 16px; font-weight: 700; cursor: pointer; color: #fff; }
 .mleague-btn:hover { opacity: 0.88; }
-#mleagueBtn { background: var(--panel); color: var(--accent); border: 2px solid var(--accent); padding: 7px 17px; border-radius: 8px; }
-#mleagueBtn:hover { background: var(--accent); color: #fff; opacity: 1; }
+#mleagueBtn, #followersBtn { background: var(--panel); color: var(--accent); border: 2px solid var(--accent); padding: 7px 17px; border-radius: 8px; }
+#mleagueBtn:hover, #followersBtn:hover { background: var(--accent); color: #fff; opacity: 1; }
 
 * { box-sizing: border-box; }
 
@@ -515,6 +515,7 @@ mark.hl { background: #fff176; color: inherit; border-radius: 2px; padding: 0 1p
 .ml-overlay-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 10px 16px; background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
 .ml-overlay-bar h2 { margin: 0; font-size: 18px; }
 .ml-tabs { display: flex; gap: 6px; }
+.ml-title { margin: 0; font-size: 18px; color: #fff; }
 .ml-tab { background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.35); color: #fff; border-radius: 8px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .ml-tab.active { background: #fff; color: var(--accent); }
 .ml-tab:hover:not(.active) { background: rgba(255,255,255,.28); }
@@ -721,7 +722,7 @@ hr.section-divider {
 .gc-ongoing { opacity: 0.55; }
 .grid-more { display: block; margin: 10px auto; padding: 6px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; }
 @media (max-width: 760px) {
-  #gridBtn, #calendarBtn { padding: 5px 10px; font-size: 13px; }
+  #gridBtn, #calendarBtn, #mleagueBtn, #followersBtn { padding: 5px 10px; font-size: 13px; }
   .grid-content { padding: 8px; }
   .league-grid .gname { min-width: 84px; max-width: 96px; font-size: 11px; }
   .gc { width: 26px; height: 20px; font-size: 9px; }
@@ -762,4 +763,9 @@ hr.section-divider {
     font-family: inherit;
   }
   .detail-nav { margin-bottom: 12px; }
+}
+@media (max-width: 760px) {
+  .header-top { flex-wrap: wrap; }
+  .header-left { flex: 1 1 100%; }
+  .header-actions { flex: 1 1 100%; margin-left: 0; justify-content: flex-start; gap: 6px; }
 }
