@@ -72,7 +72,7 @@ const TOPLEAGUE_COUNT = DATA.players.filter(p => {
   });
 }).length;
 
-const state = { org: "all", mleagueC: true, mleagueF: false, mtourn: false, topLeague: false, wleague: false, playoff: false, ongoingOnly: false, mRelated: false, mteams: new Set(), teamOpen: false, query: "", year: "", selectedId: null, sort: "name", favOnly: false, showAll: false, debutDecade: null, positivePts: false, recentActive: false, hasTitle: false, ageMin: null, ageMax: null, minRec: null, extraOpen: false, filterMode: "and" };
+const state = { halfMode: localStorage.getItem("mj_halfmode") === "1", org: "all", mleagueC: true, mleagueF: false, mtourn: false, topLeague: false, wleague: false, playoff: false, ongoingOnly: false, mRelated: false, mteams: new Set(), teamOpen: false, query: "", year: "", selectedId: null, sort: "name", favOnly: false, showAll: false, debutDecade: null, positivePts: false, recentActive: false, hasTitle: false, ageMin: null, ageMax: null, minRec: null, extraOpen: false, filterMode: "and" };
 
 // Mリーグ 2026-27 現役選手
 const MLEAGUE_CURRENT = new Set([
@@ -1942,6 +1942,9 @@ function renderDetail(p) {
     const tableId = "tbl-" + oid + "-" + idx;
 
     const srcUrl = p.sourceUrl;
+    if (groupRecs.some(r => r.halves && r.halves.length)) {
+      html += '<div class="half-toggle-wrap"><button class="half-toggle' + (state.halfMode ? ' active' : '') + '" onclick="toggleHalfMode()">前期/後期を分けて表示：' + (state.halfMode ? 'ON' : 'OFF') + '</button></div>';
+    }
     html += '<table class="timeline" id="' + tableId + '"><thead><tr><th>期</th><th>リーグ</th><th>結果</th><th>ポイント</th>' + (srcUrl ? '<th></th>' : '') + '</tr></thead><tbody>';
     displayItems.forEach((item, itemIdx) => {
       if (doFold && itemIdx === FOLD_SHOW) {
@@ -2002,6 +2005,16 @@ function renderDetail(p) {
           '<td class="result-' + r.category + '">' + catIcon + displayResult + "</td>" +
           '<td class="points ' + ptsCls + '">' + (r.points != null ? fmtPoints(r.points) : "—") + deltaHtml + "</td>" +
           (srcUrl ? '<td class="src-link"><a href="' + srcUrl + '" target="_blank" rel="noopener" title="公式データソース">🔗</a></td>' : '') + "</tr>";
+        if (state.halfMode && r.halves && r.halves.length) {
+          r.halves.slice().reverse().forEach(h => {
+            const hc = h[2] === "昇級" ? "promotion" : h[2] === "降級" ? "demotion" : "stay";
+            html += '<tr class="half-row"><td class="term">└ ' + h[0] + '期</td>' +
+              '<td><span class="tier-badge ' + tierClass(h[1]) + '">' + h[1] + '</span></td>' +
+              '<td class="result-' + hc + '">' + (h[2] || "") + '</td>' +
+              '<td class="points ' + (h[3] != null && h[3] < 0 ? "pts-neg" : "pts-pos") + '">' + (h[3] != null ? fmtPoints(h[3]) : "—") + '</td>' +
+              (srcUrl ? '<td></td>' : '') + '</tr>';
+          });
+        }
       }
     });
     html += "</tbody></table>";
@@ -3693,6 +3706,14 @@ function escapeHtml(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+const HALF_ORGS = new Set(["renmei", "saikouisen"]);
+function toggleHalfMode() {
+  state.halfMode = !state.halfMode;
+  localStorage.setItem("mj_halfmode", state.halfMode ? "1" : "0");
+  if (state.selectedId) { const sp = DATA.players.find(x => x.id === state.selectedId); if (sp) renderDetail(sp); }
+  if (document.getElementById("gridOverlay").style.display !== "none") renderGridToolbar();
+}
+
 function openLeagueGrid() {
   if (!gridState.org) gridState.org = state.org !== "all" && ORGS[state.org] ? state.org : "renmei";
   gridState.limit = 200;
@@ -3743,6 +3764,7 @@ function renderGridToolbar() {
   html += '<select id="gridTier"><option value="">最新リーグ: すべて</option>' + tiers.map(t => '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + '</option>').join("") + '</select>';
   html += '<select id="gridSort"><option value="latest">最新期のリーグ順</option><option value="best">最高到達順</option><option value="terms">在籍期数順</option><option value="name">名前順</option></select>';
   html += '<label class="grid-chk"><input type="checkbox" id="gridActive"' + (gridState.activeOnly ? ' checked' : '') + '> 現役のみ（最新期に在籍）</label>';
+  if (HALF_ORGS.has(orgId)) html += '<label class="grid-chk"><input type="checkbox" id="gridHalf"' + (state.halfMode ? ' checked' : '') + ' onchange="toggleHalfMode()"> 前期/後期を分ける</label>';
   html += '<label class="grid-chk"><input type="checkbox" id="gridUseList"' + (gridState.useListFilter ? ' checked' : '') + '> 左の一覧の絞り込みも適用</label>';
   html += '<span class="grid-count" id="gridCount"></span>';
   html += '</div>';
@@ -3788,14 +3810,22 @@ function renderGridTable() {
     const byTerm = {};
     (p.records || []).forEach(r => {
       if ((r.orgId || p.org) !== orgId || !Number.isInteger(r.term)) return;
-      const c = gridCellInfo(p, r, orgId);
-      if (c) { byTerm[r.term] = c; minT = Math.min(minT, r.term); maxT = Math.max(maxT, r.term); }
+      let c = gridCellInfo(p, r, orgId);
+      if (!c && r.halves && r.halves.length) {
+        const e = r.halves[r.halves.length - 1];
+        c = { label: e[1].slice(0, 3), cls: tierClass(e[1]), tier: e[1] };
+      }
+      if (c) {
+        if (r.halves && r.halves.length) c.halves = r.halves;
+        byTerm[r.term] = c; minT = Math.min(minT, r.term); maxT = Math.max(maxT, r.term);
+      }
     });
     if (Object.keys(byTerm).length) rowsAll.push({ p, byTerm });
   });
   // 列範囲・現役判定は団体全体のデータ量を基準にする（絞り込みで最新期がずれないように）
-  const termCount = {};
+  const termCount = {}, halfTerms = new Set();
   DATA.players.forEach(p => (p.records || []).forEach(r => {
+    if ((r.orgId || p.org) === orgId && r.halves && r.halves.length) halfTerms.add(r.term);
     if ((r.orgId || p.org) !== orgId || !Number.isInteger(r.term) || !gridCellInfo(p, r, orgId)) return;
     termCount[r.term] = (termCount[r.term] || 0) + 1;
     maxT = Math.max(maxT, r.term);
@@ -3822,19 +3852,31 @@ function renderGridTable() {
   const terms = [];
   for (let t = minT; t <= maxT; t++) terms.push(t);
   const shown = rows.slice(0, gridState.limit);
+  const split = state.halfMode && HALF_ORGS.has(orgId);
+  const splitTerms = new Set(split ? terms.filter(t => halfTerms.has(t)) : []);
+  const cols = [];
+  terms.forEach(t => { if (splitTerms.has(t)) { cols.push([t, "前"]); cols.push([t, "後"]); } else cols.push([t, null]); });
+  const halfCell = (c, h) => {
+    if (!h || !c.halves) return c;
+    const e = c.halves.find(x => x[0] === h);
+    if (!e) return null;
+    if (c.title && h === "後") return c;
+    const sub = (e[1].match(/(\d)$/) || [])[1];
+    return { label: e[1].length > 3 ? e[1].slice(0, 3) : e[1], cls: tierClass(e[1]) + (sub && sub !== "1" ? " gc-s" + sub : ""), tier: e[1] + " " + h + "期 " + (e[2] || "") };
+  };
   let html = '<div class="grid-scroll" id="gridScroll"><table class="league-grid"><thead><tr><th class="gname">選手</th>';
-  terms.forEach(t => {
+  cols.forEach(([t, h]) => {
     const y = termToYear(orgId, t);
     const sparse = t > dataLatest && !isFull(t);
-    html += '<th' + (sparse ? ' class="gsparse" title="この期は上位リーグなど一部のみ収録"' : '') + '><div class="gt">' + t + (sparse ? '*' : '') + '</div><div class="gy">' + (y > 1000 ? String(y).slice(2) : "") + '</div></th>';
+    html += '<th' + (sparse ? ' class="gsparse" title="この期は上位リーグなど一部のみ収録"' : '') + '><div class="gt">' + t + (sparse ? '*' : '') + '</div><div class="gy">' + (h ? h : (y > 1000 ? String(y).slice(2) : "")) + '</div></th>';
   });
   html += '</tr></thead><tbody>';
   shown.forEach(x => {
     const n = normalize(x.p.name);
     const mlMark = MLEAGUE_CURRENT.has(n) ? '<span class="gml cur" title="現役Mリーガー">M</span>' : MLEAGUE_FORMER.has(n) ? '<span class="gml" title="元Mリーガー">M</span>' : '';
     html += '<tr><td class="gname" data-pid="' + escapeHtml(x.p.id) + '">' + mlMark + escapeHtml(x.p.name) + '</td>';
-    terms.forEach(t => {
-      const c = x.byTerm[t];
+    cols.forEach(([t, h]) => {
+      const c = x.byTerm[t] && halfCell(x.byTerm[t], h);
       html += c ? '<td><span class="gc ' + c.cls + '" title="' + t + '期 ' + escapeHtml(c.tier) + '">' + escapeHtml(c.label) + '</span></td>' : '<td><span class="gc gc-none"></span></td>';
     });
     html += '</tr>';
