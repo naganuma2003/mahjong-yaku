@@ -682,8 +682,44 @@ hr.section-divider {
 .cal-detail-info { flex: 1; }
 .cal-detail-label { font-size: 13px; font-weight: 600; }
 .cal-detail-meta { font-size: 11px; color: var(--muted); }
-#calendarBtn { background: var(--panel); color: var(--accent); border: 2px solid var(--accent); padding: 7px 17px; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; }
-#calendarBtn:hover { background: var(--accent); color: #fff; }
+#calendarBtn, #gridBtn { background: var(--panel); color: var(--accent); border: 2px solid var(--accent); padding: 7px 17px; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; }
+#calendarBtn:hover, #gridBtn:hover { background: var(--accent); color: #fff; }
+.grid-content { max-width: 1200px; padding: 12px 16px; }
+.grid-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 6px; }
+.grid-orgs { display: flex; gap: 4px; flex-wrap: wrap; }
+.grid-org-btn { border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 14px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+.grid-org-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+#gridSort { padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 13px; }
+.grid-chk { font-size: 13px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.grid-count { font-size: 13px; color: var(--muted); }
+.grid-note { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.gc-legend { display: inline-flex; align-items: center; gap: 4px; }
+.gc-legend .gc { margin-left: 6px; }
+.grid-empty { padding: 40px; text-align: center; color: var(--muted); }
+.grid-scroll { overflow: auto; max-height: calc(100vh - 170px); border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.league-grid { border-collapse: separate; border-spacing: 2px; font-size: 11px; }
+.league-grid th { position: sticky; top: 0; background: var(--panel); z-index: 2; font-weight: 600; color: var(--muted); padding: 2px 0; min-width: 30px; }
+.league-grid th .gt { font-size: 11px; color: var(--text); }
+.league-grid th .gy { font-size: 9px; }
+.league-grid .gname { position: sticky; left: 0; background: var(--panel); z-index: 1; text-align: left; white-space: nowrap; padding: 0 8px 0 4px; font-size: 12px; font-weight: 600; cursor: pointer; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.league-grid th.gname { z-index: 3; }
+.league-grid td.gname:hover { color: var(--accent); text-decoration: underline; }
+.league-grid td { padding: 0; }
+.gc { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 22px; border-radius: 4px; color: #fff; font-weight: 700; font-size: 10px; line-height: 1; box-sizing: border-box; }
+.gc-none { border: 1px dashed var(--border); background: transparent; }
+.gc-title { background: #8e1b3a; font-size: 13px; }
+.gc-playoff { box-shadow: inset 0 0 0 2px #ffd54a; }
+.gc-s2 { filter: brightness(1.2) saturate(0.85); }
+.gc-s3 { filter: brightness(1.4) saturate(0.7); }
+.gc-ongoing { opacity: 0.55; }
+.grid-more { display: block; margin: 10px auto; padding: 6px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; }
+@media (max-width: 760px) {
+  #gridBtn, #calendarBtn { padding: 5px 10px; font-size: 13px; }
+  .grid-content { padding: 8px; }
+  .league-grid .gname { max-width: 72px; font-size: 11px; }
+  .gc { width: 26px; height: 20px; font-size: 9px; }
+  .league-grid th { min-width: 26px; }
+}
 @media (max-width: 760px) {
   .cal-cell { min-height: 50px; padding: 2px; }
   .cal-day { font-size: 10px; }
