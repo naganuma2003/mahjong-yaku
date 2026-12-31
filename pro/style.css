@@ -789,3 +789,22 @@ hr.section-divider {
 .org-btn.deceased-btn { border-color: #5b5f66; color: #5b5f66; }
 .org-btn.deceased-btn.active { background: #5b5f66; color: #fff; }
 .force-dark .deceased-date { color: #b9bec6; }
+
+/* スマホ: ヘッダーボタンを1行に、入れ子の余白を詰めて本文幅を確保 */
+.lbl-s { display: none; }
+@media (max-width: 760px) {
+  .lbl-l { display: none; }
+  .lbl-s { display: inline; }
+  .header-actions { flex-wrap: nowrap; gap: 4px; }
+  #gridBtn, #calendarBtn, #mleagueBtn, #followersBtn { padding: 5px 7px; font-size: 12px; border-width: 1.5px; white-space: nowrap; flex: 1 1 auto; }
+  .dark-toggle-btn { flex: 0 0 auto; }
+  .layout { padding: 8px; gap: 10px; }
+  .detail { padding: 14px 12px; }
+  .profile-card { padding: 12px; }
+  .profile-grid { grid-template-columns: 70px 1fr; gap: 4px 8px; }
+  .profile-links { flex-wrap: wrap; gap: 6px; }
+  .profile-links a { white-space: nowrap; }
+  .player-nav { display: none; }
+  .search-row .search { flex: 1 1 100%; }
+  .search-row .sort-select { flex: 1 1 auto; }
+}
