@@ -683,8 +683,8 @@ hr.section-divider {
 .cal-detail-info { flex: 1; }
 .cal-detail-label { font-size: 13px; font-weight: 600; }
 .cal-detail-meta { font-size: 11px; color: var(--muted); }
-#calendarBtn, #gridBtn { background: var(--panel); color: var(--accent); border: 2px solid var(--accent); padding: 7px 17px; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; }
-#calendarBtn:hover, #gridBtn:hover { background: var(--accent); color: #fff; }
+#finalsBtn, #calendarBtn, #gridBtn { background: var(--panel); color: var(--accent); border: 2px solid var(--accent); padding: 7px 17px; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; }
+#finalsBtn:hover, #calendarBtn:hover, #gridBtn:hover { background: var(--accent); color: #fff; }
 .grid-content { max-width: 1200px; padding: 12px 16px; }
 .grid-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 6px; }
 .grid-orgs { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -722,7 +722,7 @@ hr.section-divider {
 .gc-ongoing { opacity: 0.55; }
 .grid-more { display: block; margin: 10px auto; padding: 6px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; }
 @media (max-width: 760px) {
-  #gridBtn, #calendarBtn, #mleagueBtn, #followersBtn { padding: 5px 10px; font-size: 13px; }
+  #finalsBtn, #gridBtn, #calendarBtn, #mleagueBtn, #followersBtn { padding: 5px 10px; font-size: 13px; }
   .grid-content { padding: 8px; }
   .league-grid .gname { min-width: 84px; max-width: 96px; font-size: 11px; }
   .gc { width: 26px; height: 20px; font-size: 9px; }
@@ -796,7 +796,7 @@ hr.section-divider {
   .lbl-l { display: none; }
   .lbl-s { display: inline; }
   .header-actions { flex-wrap: nowrap; gap: 4px; }
-  #gridBtn, #calendarBtn, #mleagueBtn, #followersBtn { padding: 5px 7px; font-size: 12px; border-width: 1.5px; white-space: nowrap; flex: 1 1 auto; }
+  #finalsBtn, #gridBtn, #calendarBtn, #mleagueBtn, #followersBtn { padding: 5px 7px; font-size: 12px; border-width: 1.5px; white-space: nowrap; flex: 1 1 auto; }
   .dark-toggle-btn { flex: 0 0 auto; }
   .layout { padding: 8px; gap: 10px; }
   .detail { padding: 14px 12px; }
@@ -807,4 +807,43 @@ hr.section-divider {
   .player-nav { display: none; }
   .search-row .search { flex: 1 1 100%; }
   .search-row .sort-select { flex: 1 1 auto; }
+}
+
+/* 歴代決定戦 */
+.fn-sep { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+.fn-head { font-size: 14px; margin: 6px 0 10px; color: var(--text); }
+.fn-scroll { overflow: auto; max-height: calc(100vh - 210px); border: 1px solid var(--border); border-radius: 8px; }
+.fn-table { border-collapse: collapse; font-size: 13px; width: 100%; background: var(--panel); }
+.fn-table th { position: sticky; top: 0; background: var(--accent); color: #fff; padding: 6px 8px; font-weight: 700; white-space: nowrap; z-index: 1; }
+.fn-table td { padding: 5px 8px; border-top: 1px solid var(--border); white-space: nowrap; vertical-align: middle; }
+.fn-table tbody tr:nth-child(even) td { background: rgba(127,127,127,.05); }
+.fn-term { font-weight: 700; text-align: center; }
+.fn-div { font-size: 10px; color: var(--muted); font-weight: 400; }
+.fn-year { color: var(--muted); text-align: center; }
+.fn-win { background: #fff8e1 !important; font-weight: 700; }
+.fn-name { color: var(--text); text-decoration: none; }
+a.fn-name:hover { color: var(--accent); text-decoration: underline; }
+.fn-nolink { color: var(--muted); }
+.fn-win .fn-nolink { color: #7c5c00; }
+.fn-score { margin-left: 5px; font-size: 11px; color: var(--muted); font-weight: 400; }
+.fn-score.plus { color: #2e7d32; } .fn-score.minus { color: #c62828; }
+.fn-seed { display: inline-block; min-width: 15px; padding: 0 3px; margin-right: 4px; border-radius: 3px; background: #e8eaf0; color: #555; font-size: 10px; text-align: center; font-weight: 700; line-height: 15px; }
+.fn-seed-champ { background: #8e1b3a; color: #fff; }
+.fn-note { white-space: normal !important; min-width: 220px; font-size: 11px; color: var(--muted); }
+.fn-num { text-align: center; }
+.fn-terms { white-space: normal !important; font-size: 12px; color: var(--muted); min-width: 200px; }
+.fn-nowin td { opacity: .7; }
+html.force-dark .fn-win { background: #3a3220 !important; }
+html.force-dark .fn-win .fn-nolink { color: #e6c66a; }
+html.force-dark .fn-seed { background: #3a3d48; color: #ccc; }
+@media (prefers-color-scheme: dark) {
+  html:not(.force-light) .fn-win { background: #3a3220 !important; }
+  html:not(.force-light) .fn-win .fn-nolink { color: #e6c66a; }
+  html:not(.force-light) .fn-seed { background: #3a3d48; color: #ccc; }
+}
+@media (max-width: 760px) {
+  .fn-table { font-size: 12px; }
+  .fn-table td, .fn-table th { padding: 4px 5px; }
+  .fn-note { min-width: 160px; }
+  .fn-scroll { max-height: calc(100vh - 230px); }
 }
