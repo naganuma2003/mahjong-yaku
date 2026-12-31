@@ -775,3 +775,17 @@ hr.section-divider {
 .half-toggle.active { border-color: var(--accent); color: var(--accent); font-weight: 700; }
 .timeline tr.half-row td { font-size: 11px; padding-top: 2px; padding-bottom: 2px; color: var(--muted); background: rgba(127,127,127,.06); }
 .timeline tr.half-row .tier-badge { font-size: 10px; min-width: 24px; padding: 1px 5px; }
+/* PC: サイドバーを画面高に収め、選手一覧が残りの高さを使う */
+@media (min-width: 761px) {
+  .sidebar { display: flex; flex-direction: column; max-height: calc(100vh - 32px); overflow-y: auto; }
+  .sidebar .player-list { flex: 1 1 auto; min-height: 320px; max-height: none; }
+}
+@media (min-width: 1100px) {
+  .sidebar { width: 340px; flex-basis: 340px; }
+}
+
+.deceased-mark { display: inline-block; margin-left: 5px; font-size: 10px; line-height: 1; padding: 2px 4px; border-radius: 3px; background: #5b5f66; color: #fff; font-weight: 700; vertical-align: 2px; }
+.deceased-date { color: #5b5f66; font-weight: 600; }
+.org-btn.deceased-btn { border-color: #5b5f66; color: #5b5f66; }
+.org-btn.deceased-btn.active { background: #5b5f66; color: #fff; }
+.force-dark .deceased-date { color: #b9bec6; }

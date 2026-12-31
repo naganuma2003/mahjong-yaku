@@ -72,7 +72,7 @@ const TOPLEAGUE_COUNT = DATA.players.filter(p => {
   });
 }).length;
 
-const state = { halfMode: localStorage.getItem("mj_halfmode") === "1", org: "all", mleagueC: true, mleagueF: false, mtourn: false, topLeague: false, wleague: false, playoff: false, ongoingOnly: false, mRelated: false, mteams: new Set(), teamOpen: false, query: "", year: "", selectedId: null, sort: "name", favOnly: false, showAll: false, debutDecade: null, positivePts: false, recentActive: false, hasTitle: false, ageMin: null, ageMax: null, minRec: null, extraOpen: false, filterMode: "and" };
+const state = { deceasedOnly: false, halfMode: localStorage.getItem("mj_halfmode") === "1", org: "all", mleagueC: true, mleagueF: false, mtourn: false, topLeague: false, wleague: false, playoff: false, ongoingOnly: false, mRelated: false, mteams: new Set(), teamOpen: false, query: "", year: "", selectedId: null, sort: "name", favOnly: false, showAll: false, debutDecade: null, positivePts: false, recentActive: false, hasTitle: false, ageMin: null, ageMax: null, minRec: null, extraOpen: false, filterMode: "and" };
 
 // Mリーグ 2026-27 現役選手
 const MLEAGUE_CURRENT = new Set([
@@ -596,6 +596,11 @@ function tierClass(tier) {
   const c = t.charAt(0).toUpperCase();
   return ["A", "B", "C", "D", "E", "F"].includes(c) ? "tier-" + c : "tier-other";
 }
+function isDeceased(p) { return !!(p && p.profile && p.profile.death); }
+function fmtJpDate(s) {
+  const a = String(s).split("-");
+  return a[0] + "年" + (a[1] ? parseInt(a[1]) + "月" : "") + (a[2] ? parseInt(a[2]) + "日" : "");
+}
 function tierKey(tier) { return (TIER_MAP[tier] || tier || "").charAt(0); }
 
 function fmtPoints(p) {
@@ -655,7 +660,7 @@ let _filteredCache = null, _filteredStateKey = null;
 function filteredPlayers() {
   const favsKey = state.favOnly ? [...getFavs()].sort().join(",") : "";
   const stateKey = JSON.stringify([state.org, state.mleagueC, state.mleagueF, state.mtourn,
-    state.topLeague, state.wleague, state.playoff, state.ongoingOnly, state.mRelated,
+    state.topLeague, state.wleague, state.playoff, state.ongoingOnly, state.mRelated, state.deceasedOnly,
     [...state.mteams].sort().join(","), state.year, state.favOnly, state.debutDecade, state.positivePts, state.recentActive, state.hasTitle, state.ageMin, state.ageMax, state.minRec, state.query, state.sort, state.filterMode, favsKey]);
   if (_filteredStateKey === stateKey && _filteredCache) return _filteredCache;
   _filteredStateKey = stateKey;
@@ -695,6 +700,7 @@ function filteredPlayers() {
       .filter(y => y > 1000);
     return yrs.some(y => y >= RECENT_CUTOFF) || (p.records || []).some(r => r.ongoing) || (p.wrecords || []).some(r => r.ongoing);
   }
+  function chkDeceased(p) { return !state.deceasedOnly ? null : isDeceased(p); }
   function chkTitle(p) { return !state.hasTitle ? null : !!(p.profile && p.profile.titles && p.profile.titles.length > 0); }
   function chkAge(p) {
     if (state.ageMin == null && state.ageMax == null) return null;
@@ -719,7 +725,7 @@ function filteredPlayers() {
     const cnt = (p.records || []).length + (p.wrecords || []).length;
     return cnt >= state.minRec;
   }
-  const allChecks = [chkMleague, chkTopLeague, chkWleague, chkFav, chkPlayoff, chkOngoing, chkPosPts, chkRecent, chkTitle, chkAge, chkDecade, chkMinRec];
+  const allChecks = [chkDeceased, chkMleague, chkTopLeague, chkWleague, chkFav, chkPlayoff, chkOngoing, chkPosPts, chkRecent, chkTitle, chkAge, chkDecade, chkMinRec];
 
   const result = DATA.players
     .filter(p => state.org === "all" || playerOrgIds(p).includes(state.org))
@@ -962,6 +968,12 @@ function renderOrgFilter() {
   wb.onclick = () => { state.wleague = !state.wleague; renderOrgFilter(); resetAndRenderList(); };
   el.orgFilter.appendChild(wb);
 
+  const db = document.createElement("button");
+  db.className = "org-btn deceased-btn" + (state.deceasedOnly ? " active" : "");
+  db.textContent = "故人 (" + DATA.players.filter(isDeceased).length + ")"; db.title = "亡くなった麻雀プロ";
+  db.onclick = () => { state.deceasedOnly = !state.deceasedOnly; renderOrgFilter(); resetAndRenderList(); };
+  el.orgFilter.appendChild(db);
+
   // Mチームセクション（折りたたみ）
   const teamOpen = state.teamOpen || state.mteams.size > 0;
   const tlabel = document.createElement("button");
@@ -1109,7 +1121,7 @@ function renderOrgFilter() {
   });
 
   const activeCount = [state.org !== "all", state.mleagueC, state.mleagueF, state.mtourn,
-    state.topLeague, state.wleague, state.playoff, state.ongoingOnly, state.mRelated, state.mteams.size > 0, !!state.year, state.favOnly, !!state.debutDecade, state.positivePts, state.recentActive, state.hasTitle, state.ageMin != null, state.minRec != null]
+    state.topLeague, state.wleague, state.playoff, state.ongoingOnly, state.mRelated, state.deceasedOnly, state.mteams.size > 0, !!state.year, state.favOnly, !!state.debutDecade, state.positivePts, state.recentActive, state.hasTitle, state.ageMin != null, state.minRec != null]
     .filter(Boolean).length;
   const toggleBtn = document.getElementById("filterToggle");
   if (toggleBtn) {
@@ -1126,7 +1138,7 @@ function renderOrgFilter() {
     clr.textContent = "✕ フィルタークリア";
     clr.onclick = () => {
       Object.assign(state, { org:"all", mleagueC:false, mleagueF:false, mtourn:false,
-        topLeague:false, wleague:false, playoff:false, ongoingOnly:false, mRelated:false, year:"", favOnly:false, debutDecade:null, positivePts:false, recentActive:false, hasTitle:false, ageMin:null, ageMax:null, minRec:null }); state.mteams.clear();
+        topLeague:false, wleague:false, playoff:false, ongoingOnly:false, mRelated:false, deceasedOnly:false, year:"", favOnly:false, debutDecade:null, positivePts:false, recentActive:false, hasTitle:false, ageMin:null, ageMax:null, minRec:null }); state.mteams.clear();
       document.getElementById("yearFilter").value = "";
       renderOrgFilter(); renderList();
     };
@@ -1164,6 +1176,7 @@ function renderList() {
   if (state.mRelated) filterTags.push({label: "M関係", key: "mRelated", val: false});
   if (state.topLeague) filterTags.push({label: "最高リーグ", key: "topLeague", val: false});
   if (state.wleague)   filterTags.push({label: "女性", key: "wleague", val: false});
+  if (state.deceasedOnly) filterTags.push({label: "故人", key: "deceasedOnly", val: false});
   if (state.playoff)   filterTags.push({label: "決定戦経験", key: "playoff", val: false});
   if (state.ongoingOnly) filterTags.push({label: "今期出場中", key: "ongoingOnly", val: false});
   if (state.favOnly)   filterTags.push({label: "お気に入り", key: "favOnly", val: false});
@@ -1417,7 +1430,7 @@ function renderList() {
     const rankMedal = showRank && listIdx < 3 ? ["🥇","🥈","🥉"][listIdx] : null;
     const rankNum = showRank ? '<span class="list-rank" title="' + (listIdx + 1) + '位">' + (rankMedal || (listIdx + 1)) + '</span>' : "";
     li.innerHTML =
-      rankNum + '<span class="pname">' + highlightName(p.name, _qTerms) + "</span>" +
+      rankNum + '<span class="pname">' + highlightName(p.name, _qTerms) + (isDeceased(p) ? '<span class="deceased-mark" title="故人">故</span>' : '') + "</span>" +
       '<span class="pright">' +
       '<span class="porg' + (isTransfer ? " transfer" : "") + '">' +
       (curOrg ? curOrg.shortName : "") + (isTransfer ? "↩" : "") + "</span>" +
@@ -2370,10 +2383,16 @@ function renderProfile(p) {
       const bDate = new Date(parseInt(bd[0]), parseInt(bd[1]) - 1, parseInt(bd[2]));
       let age = now.getFullYear() - bDate.getFullYear();
       if (now < new Date(now.getFullYear(), bDate.getMonth(), bDate.getDate())) age--;
-      if (age > 0 && age < 100) ageStr = ' <span style="color:var(--muted);font-size:12px">（' + age + '歳）</span>';
+      if (age > 0 && age < 100 && !pf.death) ageStr = ' <span style="color:var(--muted);font-size:12px">（' + age + '歳）</span>';
     }
     html += profileRow("生年月日", birthStr + ageStr);
   }
+  if (pf.death) {
+    const src = pf.death_source ? ' <a href="' + escapeHtml(pf.death_source) + '" target="_blank" rel="noopener" style="font-size:11px">出典</a>' : '';
+    html += profileRow("没年月日", '<span class="deceased-date">' + fmtJpDate(pf.death) + (pf.deathAge ? '（' + pf.deathAge + '歳）' : '') + '</span>' + src);
+  }
+  if (pf.career) html += profileRow("所属歴", escapeHtml(pf.career));
+  if (pf.note) html += profileRow("備考", escapeHtml(pf.note));
   if (pf.hometown) html += profileRow("出身", pf.hometown);
   if (pf.education) html += profileRow("学歴", pf.education);
   if (pf.proYear) {
@@ -3874,7 +3893,7 @@ function renderGridTable() {
   shown.forEach(x => {
     const n = normalize(x.p.name);
     const mlMark = MLEAGUE_CURRENT.has(n) ? '<span class="gml cur" title="現役Mリーガー">M</span>' : MLEAGUE_FORMER.has(n) ? '<span class="gml" title="元Mリーガー">M</span>' : '';
-    html += '<tr><td class="gname" data-pid="' + escapeHtml(x.p.id) + '">' + mlMark + escapeHtml(x.p.name) + '</td>';
+    html += '<tr><td class="gname" data-pid="' + escapeHtml(x.p.id) + '">' + mlMark + escapeHtml(x.p.name) + (isDeceased(x.p) ? '<span class="deceased-mark">故</span>' : '') + '</td>';
     cols.forEach(([t, h]) => {
       const c = x.byTerm[t] && halfCell(x.byTerm[t], h);
       html += c ? '<td><span class="gc ' + c.cls + '" title="' + t + '期 ' + escapeHtml(c.tier) + '">' + escapeHtml(c.label) + '</span></td>' : '<td><span class="gc gc-none"></span></td>';
