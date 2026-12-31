@@ -3928,6 +3928,14 @@ function renderGridTable() {
 
 // === 歴代タイトル決定戦（Wikipedia準拠） ===
 const finalsState = { org: "renmei", view: "list" };
+const FINALS_NOTES = {
+  kyokai: "第1〜4期は決定戦の順位が記載されていないため雀王のみ表示。",
+  saikouisen: "1984年（第9期）までは竹書房主催の誌上タイトル戦。",
+  rmu: "第10期まではRMUリーグ、第11期（2019年度）から優勝者に令昭位の称号。年はWikipediaの年度表記に準拠。",
+  mu: "Wikipediaに決定戦の順位がないため将王のみ表示。",
+  saikyo: "竹書房『近代麻雀』主催のプロアマ混合タイトル戦（2011年に形式を大幅変更、2006年は記載なし）。決定戦の順位はWikipediaに一覧がないため最強位のみ表示。",
+  rtd: "サイバーエージェント主催の招待制リーグ（2016〜2019年）。得点は決勝の合計。",
+};
 let _finalsNameMap = null;
 function finalsPlayer(name, orgId) {
   if (!_finalsNameMap) {
@@ -3935,10 +3943,11 @@ function finalsPlayer(name, orgId) {
     DATA.players.forEach(p => { const k = p.name.replace(/[\s　]/g, ""); if (!_finalsNameMap.has(k)) _finalsNameMap.set(k, []); _finalsNameMap.get(k).push(p); });
   }
   const c = _finalsNameMap.get(name.replace(/[\s　]/g, "")) || [];
-  return c.find(p => p.orgId === orgId) || c[0] || null;
+  return (orgId && c.find(p => p.org === orgId)) || c[0] || null;
 }
 function openFinals() {
-  if (state.org && ["renmei", "saikouisen", "kyokai"].includes(state.org)) finalsState.org = state.org;
+  const H = window.MJ_TITLE_HISTORY;
+  if (H && state.org) { const k = Object.keys(H.sources).find(k => H.sources[k].orgId === state.org); if (k) finalsState.org = k; }
   document.getElementById("finalsOverlay").style.display = "";
   renderFinals();
 }
@@ -3964,49 +3973,61 @@ function renderFinals() {
   const body = document.getElementById("finalsContent");
   if (!H) { body.innerHTML = "<p>データを読み込めませんでした。</p>"; return; }
   const org = finalsState.org, src = H.sources[org];
-  const rows = H.finals.filter(t => t.org === org).slice().sort((a, b) => b.term - a.term || (a.division || "").localeCompare(b.division || ""));
+  const orgId = src.orgId || null;
+  const rows = H.finals.filter(t => t.org === org).slice().sort((a, b) => (b.term || 0) - (a.term || 0) || b.year - a.year || (a.division || "").localeCompare(b.division || ""));
+  const hasTerm = rows.some(t => t.term);
+  const termLbl = t => t.term ? "第" + t.term + "期" + (t.division ? "(" + t.division.replace("部門", "") + ")" : "") : t.year + "年";
   const wins = new Map();
-  rows.forEach(t => t.entries.forEach((e, i) => {
+  rows.slice().reverse().forEach(t => t.entries.forEach((e, i) => {
     if (!wins.has(e.name)) wins.set(e.name, { name: e.name, win: 0, app: 0, terms: [], best: 9 });
-    const w = wins.get(e.name); w.app++; w.best = Math.min(w.best, i + 1);
-    if (i === 0) { w.win++; w.terms.push(t.term + (t.division ? "(" + t.division.replace("部門", "") + ")" : "")); }
+    const w = wins.get(e.name); w.app++;
+    const won = i === 0 || t.cowin;
+    w.best = Math.min(w.best, won ? 1 : i + 1);
+    if (won) { w.win++; w.terms.push(termLbl(t)); }
   }));
   let html = '<div class="grid-toolbar">';
-  Object.keys(H.sources).forEach(o => { html += `<button class="grid-org-btn${o === org ? " active" : ""}" data-forg="${o}">${H.sources[o].title}</button>`; });
+  let sepDone = false;
+  Object.keys(H.sources).forEach(o => {
+    if (H.sources[o].open && !sepDone) { html += '<span class="fn-sep"></span>'; sepDone = true; }
+    html += `<button class="grid-org-btn${o === org ? " active" : ""}" data-forg="${o}" title="${escapeHtml(H.sources[o].event)}">${H.sources[o].title}</button>`;
+  });
   html += '<span class="fn-sep"></span>';
   [["list", "歴代一覧"], ["rank", "獲得回数"]].forEach(([v, l]) => { html += `<button class="grid-org-btn${finalsState.view === v ? " active" : ""}" data-fview="${v}">${l}</button>`; });
   html += "</div>";
   const champ = rows[0] && rows[0].entries[0];
-  html += `<div class="fn-head"><b>${escapeHtml(src.event)}</b> 全${new Set(rows.map(r => r.term)).size}期`;
-  if (champ) html += ` ／ 現${escapeHtml(src.title)}: ${finalsName(champ, org)}（第${rows[0].term}期）`;
+  html += `<div class="fn-head"><b>${escapeHtml(src.event)}</b> ${hasTerm ? "全" + new Set(rows.map(r => r.term)).size + "期" : "全" + rows.length + "回"}`;
+  if (champ && !src.ended) html += ` ／ 現${escapeHtml(src.title)}: ${finalsName(champ, orgId)}（${termLbl(rows[0])}）`;
+  if (src.ended) html += "（2019年で終了）";
   html += "</div>";
   if (finalsState.view === "list") {
-    const maxN = Math.max(...rows.map(r => r.entries.length));
-    html += '<div class="fn-scroll"><table class="fn-table"><thead><tr><th>期</th><th>年度</th>';
+    const maxN = src.winnersOnly ? 1 : Math.max(...rows.filter(r => !r.cowin).map(r => r.entries.length));
+    html += `<div class="fn-scroll"><table class="fn-table${src.winnersOnly ? " fn-narrow" : ""}"><thead><tr>${hasTerm ? "<th>期</th>" : ""}<th>年度</th>`;
     for (let i = 0; i < maxN; i++) html += `<th>${i === 0 ? escapeHtml(src.title) : (i + 1) + "位"}</th>`;
     html += "<th>備考</th></tr></thead><tbody>";
     rows.forEach(t => {
-      html += `<tr><td class="fn-term">${t.term}${t.division ? `<div class="fn-div">${escapeHtml(t.division)}</div>` : ""}</td><td class="fn-year">${t.year}</td>`;
-      for (let i = 0; i < maxN; i++) {
+      html += `<tr>${hasTerm ? `<td class="fn-term">${t.term}${t.division ? `<div class="fn-div">${escapeHtml(t.division)}</div>` : ""}</td>` : ""}<td class="fn-year">${t.year}</td>`;
+      if (t.cowin) {
+        html += `<td class="fn-win">${t.entries.map(e => finalsName(e, orgId)).join("・")}</td>` + "<td></td>".repeat(maxN - 1);
+      } else for (let i = 0; i < maxN; i++) {
         const e = t.entries[i];
-        html += e ? `<td class="${i === 0 ? "fn-win" : ""}">${finalsSeed(e.seed)}${finalsName(e, org)}${finalsScore(e)}</td>` : "<td></td>";
+        html += e ? `<td class="${i === 0 ? "fn-win" : ""}">${finalsSeed(e.seed)}${finalsName(e, orgId)}${finalsScore(e)}</td>` : "<td></td>";
       }
       html += `<td class="fn-note">${escapeHtml(t.note || "")}</td></tr>`;
     });
     html += "</tbody></table></div>";
-    html += '<div class="grid-note">名前の左の小さな印は決定戦への出場資格（<span class="fn-seed fn-seed-champ">前</span>＝前年度の覇者、数字＝リーグ戦の順位）。得点は決定戦のトータルポイント。</div>';
+    if (rows.some(t => t.entries.some(e => e.seed))) html += '<div class="grid-note">名前の左の小さな印は決定戦への出場資格（<span class="fn-seed fn-seed-champ">前</span>＝前年度の覇者、数字＝リーグ戦の順位）。得点は決定戦のトータルポイント。</div>';
   } else {
     const list = [...wins.values()].sort((a, b) => b.win - a.win || b.app - a.app || a.best - b.best);
     html += '<div class="fn-scroll"><table class="fn-table fn-rank"><thead><tr><th>#</th><th>選手</th><th>獲得</th><th>決定戦出場</th><th>獲得した期</th></tr></thead><tbody>';
     let rank = 0, prev = null;
     list.forEach((w, i) => {
       const key = w.win + "/" + w.app; if (key !== prev) { rank = i + 1; prev = key; }
-      html += `<tr${w.win ? "" : ' class="fn-nowin"'}><td>${rank}</td><td>${finalsName(w, org)}</td><td class="fn-num">${w.win ? "<b>" + w.win + "</b>" : "-"}</td><td class="fn-num">${w.app}</td><td class="fn-terms">${w.terms.map(x => "第" + x + "期").join("・")}</td></tr>`;
+      html += `<tr${w.win ? "" : ' class="fn-nowin"'}><td>${rank}</td><td>${finalsName(w, orgId)}</td><td class="fn-num">${w.win ? "<b>" + w.win + "</b>" : "-"}</td><td class="fn-num">${w.app}</td><td class="fn-terms">${w.terms.map(x => "第" + x + "期").join("・")}</td></tr>`;
     });
     html += "</tbody></table></div>";
   }
   const url = "https://ja.wikipedia.org/wiki/" + encodeURIComponent(src.page) + (src.anchor ? "#" + encodeURIComponent(src.anchor) : "");
-  html += `<div class="grid-note">出典: <a href="${url}" target="_blank" rel="noopener">Wikipedia「${escapeHtml(src.page)}」</a>（CC BY-SA 4.0、${escapeHtml(H.fetched)}取得）。${org === "kyokai" ? "第1〜4期は決定戦の順位が記載されていないため雀王のみ表示。" : ""}${org === "saikouisen" ? "1984年（第9期）までは竹書房主催の誌上タイトル戦。" : ""}</div>`;
+  html += `<div class="grid-note">出典: <a href="${url}" target="_blank" rel="noopener">Wikipedia「${escapeHtml(src.page)}」</a>（CC BY-SA 4.0、${escapeHtml(H.fetched)}取得）。${FINALS_NOTES[org] || ""}</div>`;
   body.innerHTML = html;
   body.querySelectorAll("[data-forg]").forEach(b => b.onclick = () => { finalsState.org = b.dataset.forg; renderFinals(); });
   body.querySelectorAll("[data-fview]").forEach(b => b.onclick = () => { finalsState.view = b.dataset.fview; renderFinals(); });

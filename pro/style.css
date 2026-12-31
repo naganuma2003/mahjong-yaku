@@ -831,6 +831,8 @@ a.fn-name:hover { color: var(--accent); text-decoration: underline; }
 .fn-seed-champ { background: #8e1b3a; color: #fff; }
 .fn-note { white-space: normal !important; min-width: 220px; font-size: 11px; color: var(--muted); }
 .fn-num { text-align: center; }
+.fn-table.fn-narrow { width: auto; min-width: 320px; }
+.fn-narrow .fn-note { min-width: 160px; }
 .fn-terms { white-space: normal !important; font-size: 12px; color: var(--muted); min-width: 200px; }
 .fn-nowin td { opacity: .7; }
 html.force-dark .fn-win { background: #3a3220 !important; }
@@ -846,4 +848,11 @@ html.force-dark .fn-seed { background: #3a3d48; color: #ccc; }
   .fn-table td, .fn-table th { padding: 4px 5px; }
   .fn-note { min-width: 160px; }
   .fn-scroll { max-height: calc(100vh - 230px); }
+}
+
+.finals-content { max-width: 100%; overflow: hidden; }
+.fn-scroll { max-width: 100%; }
+@media (max-width: 760px) {
+  #finalsBtn, #gridBtn, #calendarBtn, #mleagueBtn, #followersBtn { padding: 5px 5px; font-size: 11.5px; }
+  .header-actions { gap: 3px; }
 }
