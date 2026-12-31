@@ -689,7 +689,13 @@ hr.section-divider {
 .grid-orgs { display: flex; gap: 4px; flex-wrap: wrap; }
 .grid-org-btn { border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: 14px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
 .grid-org-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
-#gridSort { padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 13px; }
+.grid-mls { display: flex; gap: 4px; flex-wrap: wrap; }
+.grid-ml-btn { border: 1px solid #c9a227; background: var(--panel); color: var(--text); border-radius: 14px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+.grid-ml-btn.active { background: #c9a227; color: #fff; font-weight: 700; }
+#gridQ { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 13px; min-width: 160px; }
+.gml { display: inline-block; font-size: 9px; font-weight: 700; padding: 0 3px; margin-right: 3px; border-radius: 3px; border: 1px solid #c9a227; color: #c9a227; vertical-align: 1px; }
+.gml.cur { background: #c9a227; color: #fff; }
+#gridTeam, #gridTier, #gridSort { padding: 4px 6px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 13px; }
 .grid-chk { font-size: 13px; display: flex; align-items: center; gap: 4px; cursor: pointer; }
 .grid-count { font-size: 13px; color: var(--muted); }
 .grid-note { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
@@ -701,7 +707,8 @@ hr.section-divider {
 .league-grid th { position: sticky; top: 0; background: var(--panel); z-index: 2; font-weight: 600; color: var(--muted); padding: 2px 0; min-width: 30px; }
 .league-grid th .gt { font-size: 11px; color: var(--text); }
 .league-grid th .gy { font-size: 9px; }
-.league-grid .gname { position: sticky; left: 0; background: var(--panel); z-index: 1; text-align: left; white-space: nowrap; padding: 0 8px 0 4px; font-size: 12px; font-weight: 600; cursor: pointer; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+.league-grid th.gsparse .gt { color: var(--muted); }
+.league-grid .gname { min-width: 110px; position: sticky; left: 0; background: var(--panel); z-index: 1; text-align: left; white-space: nowrap; padding: 0 8px 0 4px; font-size: 12px; font-weight: 600; cursor: pointer; max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 .league-grid th.gname { z-index: 3; }
 .league-grid td.gname:hover { color: var(--accent); text-decoration: underline; }
 .league-grid td { padding: 0; }
@@ -716,7 +723,7 @@ hr.section-divider {
 @media (max-width: 760px) {
   #gridBtn, #calendarBtn { padding: 5px 10px; font-size: 13px; }
   .grid-content { padding: 8px; }
-  .league-grid .gname { max-width: 72px; font-size: 11px; }
+  .league-grid .gname { min-width: 84px; max-width: 96px; font-size: 11px; }
   .gc { width: 26px; height: 20px; font-size: 9px; }
   .league-grid th { min-width: 26px; }
 }

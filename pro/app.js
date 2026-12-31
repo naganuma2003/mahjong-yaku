@@ -3668,7 +3668,7 @@ function calNext() { calState.month++; if (calState.month > 11) { calState.month
 function calToday() { const t = new Date(); calState.year = t.getFullYear(); calState.month = t.getMonth(); calState.selectedDate = null; renderCalendar(); }
 
 // === リーグ推移グリッド ===
-const gridState = { org: null, sort: "latest", activeOnly: true, limit: 200 };
+const gridState = { org: null, sort: "latest", activeOnly: true, limit: 200, ml: "all", team: "", tier: "", q: "", useListFilter: false };
 const GRID_TITLE = {
   renmei: { re: /第(\d+)期鳳凰位$/, mark: "鳳", results: ["鳳凰位"] },
   saikouisen: { re: /第(\d+)期最高位$/, mark: "最", results: ["最高位"] },
@@ -3676,6 +3676,10 @@ const GRID_TITLE = {
   rmu: { re: /^$/, mark: "優", results: ["優勝"] },
   mu: { re: /^$/, mark: "優", results: ["優勝"] },
 };
+const GRID_ML = [
+  ["all", "すべて"], ["current", "現役Mリーガー"], ["former", "元Mリーガー"], ["ever", "Mリーグ経験者"],
+  ["tourn", "Mトーナメント出場"], ["none", "Mリーグ経験なし"],
+];
 
 function escapeHtml(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -3685,7 +3689,7 @@ function openLeagueGrid() {
   if (!gridState.org) gridState.org = state.org !== "all" && ORGS[state.org] ? state.org : "renmei";
   gridState.limit = 200;
   document.getElementById("gridOverlay").style.display = "";
-  renderLeagueGrid();
+  renderGridToolbar();
 }
 function closeLeagueGrid() { document.getElementById("gridOverlay").style.display = "none"; }
 
@@ -3702,75 +3706,140 @@ function gridCellInfo(p, r, orgId) {
   return { label: raw.length > 3 ? raw.slice(0, 3) : raw, cls: cls + (r.ongoing ? " gc-ongoing" : ""), tier: raw };
 }
 
-function renderLeagueGrid() {
+function gridMlMatch(p) {
+  const n = normalize(p.name);
+  const cur = MLEAGUE_CURRENT.has(n), fmr = MLEAGUE_FORMER.has(n);
+  switch (gridState.ml) {
+    case "current": return cur;
+    case "former": return fmr;
+    case "ever": return cur || fmr;
+    case "tourn": return MTOURNAMENT.has(n);
+    case "none": return !cur && !fmr;
+    default: return true;
+  }
+}
+
+function renderGridToolbar() {
   const wrap = document.getElementById("gridContent");
   const orgId = gridState.org;
   const org = ORGS[orgId];
   const tiers = (org && org.league.tiers) || [];
-  const rowsAll = [];
-  let minT = Infinity, maxT = -Infinity;
-  filteredPlayers().forEach(p => {
-    const recs = (p.records || []).filter(r => (r.orgId || p.org) === orgId && Number.isInteger(r.term));
-    if (!recs.length) return;
-    const byTerm = {};
-    recs.forEach(r => { const c = gridCellInfo(p, r, orgId); if (c) { byTerm[r.term] = c; minT = Math.min(minT, r.term); maxT = Math.max(maxT, r.term); } });
-    if (Object.keys(byTerm).length) rowsAll.push({ p, byTerm });
-  });
-
-  const tierRank = c => !c ? 999 : c.title ? -1 : (tiers.indexOf(c.tier) >= 0 ? tiers.indexOf(c.tier) : 500);
-  let rows = gridState.activeOnly ? rowsAll.filter(x => x.byTerm[maxT]) : rowsAll;
-  if (gridState.sort === "latest") {
-    const lastOf = x => { for (let t = maxT; t >= minT; t--) if (x.byTerm[t]) return [maxT - t, tierRank(x.byTerm[t])]; return [999, 999]; };
-    rows = rows.slice().sort((a, b) => { const la = lastOf(a), lb = lastOf(b); return la[0] - lb[0] || la[1] - lb[1]; });
-  } else if (gridState.sort === "best") {
-    const best = x => Math.min(...Object.values(x.byTerm).map(tierRank));
-    rows = rows.slice().sort((a, b) => best(a) - best(b) || Object.keys(b.byTerm).length - Object.keys(a.byTerm).length);
-  }
-
   let html = '<div class="grid-toolbar">';
   html += '<div class="grid-orgs">' + DATA.organizations.filter(o => DATA.players.some(p => (p.records || []).some(r => (r.orgId || p.org) === o.id)))
     .map(o => '<button class="grid-org-btn' + (o.id === orgId ? ' active' : '') + '" data-org="' + o.id + '">' + o.shortName + '</button>').join("") + '</div>';
-  html += '<select id="gridSort"><option value="latest">最新期のリーグ順</option><option value="best">最高到達順</option><option value="list">一覧の並び順</option></select>';
-  html += '<label class="grid-chk"><input type="checkbox" id="gridActive"' + (gridState.activeOnly ? ' checked' : '') + '> 最新期在籍のみ</label>';
-  html += '<span class="grid-count">' + rows.length + '名' + (org ? ' / ' + org.league.name : '') + '</span>';
+  html += '<input type="search" id="gridQ" placeholder="選手名で検索" value="' + escapeHtml(gridState.q) + '">';
+  html += '</div><div class="grid-toolbar">';
+  html += '<div class="grid-mls">' + GRID_ML.map(([v, l]) => '<button class="grid-ml-btn' + (gridState.ml === v ? ' active' : '') + '" data-ml="' + v + '">' + l + '</button>').join("") + '</div>';
+  html += '<select id="gridTeam"><option value="">Mリーグチーム: すべて</option>' + MLEAGUE_TEAMS.map(t => '<option value="' + t.id + '">' + escapeHtml(t.name) + '</option>').join("") + '</select>';
+  html += '</div><div class="grid-toolbar">';
+  html += '<select id="gridTier"><option value="">最新リーグ: すべて</option>' + tiers.map(t => '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + '</option>').join("") + '</select>';
+  html += '<select id="gridSort"><option value="latest">最新期のリーグ順</option><option value="best">最高到達順</option><option value="terms">在籍期数順</option><option value="name">名前順</option></select>';
+  html += '<label class="grid-chk"><input type="checkbox" id="gridActive"' + (gridState.activeOnly ? ' checked' : '') + '> 現役のみ（最新期に在籍）</label>';
+  html += '<label class="grid-chk"><input type="checkbox" id="gridUseList"' + (gridState.useListFilter ? ' checked' : '') + '> 左の一覧の絞り込みも適用</label>';
+  html += '<span class="grid-count" id="gridCount"></span>';
   html += '</div>';
-  html += '<div class="grid-note">左の一覧の絞り込み・検索が反映されます。選手名タップで詳細へ。<span class="gc-legend"><span class="gc gc-title">' + ((GRID_TITLE[orgId] || {}).mark || "冠") + '</span>タイトル獲得 <span class="gc tier-A gc-playoff">A1</span>決定戦進出</span></div>';
+  html += '<div class="grid-note">選手名タップで詳細へ。<span class="gc-legend"><span class="gc gc-title">' + ((GRID_TITLE[orgId] || {}).mark || "冠") + '</span>タイトル獲得 <span class="gc tier-A gc-playoff">A1</span>決定戦進出 <span class="gc tier-A gc-s2">A2</span>数字が大きいほど淡色</span></div>';
+  html += '<div id="gridBody"></div>';
+  wrap.innerHTML = html;
 
-  if (!rows.length) {
-    html += '<div class="grid-empty">該当する選手はいません</div>';
-    wrap.innerHTML = html;
-  } else {
-    const terms = [];
-    for (let t = minT; t <= maxT; t++) terms.push(t);
-    const shown = rows.slice(0, gridState.limit);
-    html += '<div class="grid-scroll" id="gridScroll"><table class="league-grid"><thead><tr><th class="gname">選手</th>';
+  const $ = id => document.getElementById(id);
+  $("gridSort").value = gridState.sort;
+  $("gridTeam").value = gridState.team;
+  $("gridTier").value = tiers.includes(gridState.tier) ? gridState.tier : (gridState.tier = "");
+  const rerender = () => { gridState.limit = 200; renderGridTable(); };
+  $("gridSort").onchange = e => { gridState.sort = e.target.value; rerender(); };
+  $("gridTeam").onchange = e => { gridState.team = e.target.value; rerender(); };
+  $("gridTier").onchange = e => { gridState.tier = e.target.value; rerender(); };
+  $("gridActive").onchange = e => { gridState.activeOnly = e.target.checked; rerender(); };
+  $("gridUseList").onchange = e => { gridState.useListFilter = e.target.checked; rerender(); };
+  $("gridQ").oninput = e => { gridState.q = e.target.value; rerender(); };
+  wrap.querySelectorAll(".grid-org-btn").forEach(b => b.onclick = () => { gridState.org = b.dataset.org; gridState.limit = 200; renderGridToolbar(); });
+  wrap.querySelectorAll(".grid-ml-btn").forEach(b => b.onclick = () => {
+    gridState.ml = b.dataset.ml;
+    wrap.querySelectorAll(".grid-ml-btn").forEach(x => x.classList.toggle("active", x === b));
+    rerender();
+  });
+  renderGridTable();
+}
+
+function renderGridTable() {
+  const body = document.getElementById("gridBody");
+  const orgId = gridState.org;
+  const org = ORGS[orgId];
+  const tiers = (org && org.league.tiers) || [];
+  const team = gridState.team ? MLEAGUE_TEAMS.find(t => t.id === gridState.team) : null;
+  const qTerms = gridState.q.trim().split(/\s+|　+/).map(normalize).filter(Boolean);
+  const source = gridState.useListFilter ? filteredPlayers() : DATA.players;
+
+  const rowsAll = [];
+  let minT = Infinity, maxT = -Infinity;
+  source.forEach(p => {
+    if (!gridMlMatch(p)) return;
+    if (team && playerTeamStatus(normalize(p.name), team) === null) return;
+    if (qTerms.length && !qTerms.every(q => normalize(p.name).includes(q))) return;
+    const byTerm = {};
+    (p.records || []).forEach(r => {
+      if ((r.orgId || p.org) !== orgId || !Number.isInteger(r.term)) return;
+      const c = gridCellInfo(p, r, orgId);
+      if (c) { byTerm[r.term] = c; minT = Math.min(minT, r.term); maxT = Math.max(maxT, r.term); }
+    });
+    if (Object.keys(byTerm).length) rowsAll.push({ p, byTerm });
+  });
+  // 列範囲・現役判定は団体全体のデータ量を基準にする（絞り込みで最新期がずれないように）
+  const termCount = {};
+  DATA.players.forEach(p => (p.records || []).forEach(r => {
+    if ((r.orgId || p.org) !== orgId || !Number.isInteger(r.term) || !gridCellInfo(p, r, orgId)) return;
+    termCount[r.term] = (termCount[r.term] || 0) + 1;
+    maxT = Math.max(maxT, r.term);
+  }));
+  const fullMax = Math.max(0, ...Object.values(termCount));
+  const isFull = t => (termCount[t] || 0) >= fullMax * 0.3;
+  let dataLatest = maxT;
+  while (dataLatest > minT && !isFull(dataLatest)) dataLatest--;
+
+  const tierRank = c => !c ? 999 : c.title ? -1 : (tiers.indexOf(c.tier) >= 0 ? tiers.indexOf(c.tier) : 500);
+  let rows = rowsAll;
+  if (gridState.activeOnly) rows = rows.filter(x => Object.keys(x.byTerm).some(t => +t >= dataLatest));
+  if (gridState.tier) rows = rows.filter(x => { for (let t = maxT; t >= minT; t--) if (x.byTerm[t]) return x.byTerm[t].tier === gridState.tier; return false; });
+  const lastOf = x => { for (let t = maxT; t >= minT; t--) if (x.byTerm[t]) return [maxT - t, tierRank(x.byTerm[t])]; return [999, 999]; };
+  const best = x => Math.min(...Object.values(x.byTerm).map(tierRank));
+  if (gridState.sort === "latest") rows = rows.slice().sort((a, b) => { const la = lastOf(a), lb = lastOf(b); return la[0] - lb[0] || la[1] - lb[1] || best(a) - best(b); });
+  else if (gridState.sort === "best") rows = rows.slice().sort((a, b) => best(a) - best(b) || Object.keys(b.byTerm).length - Object.keys(a.byTerm).length);
+  else if (gridState.sort === "terms") rows = rows.slice().sort((a, b) => Object.keys(b.byTerm).length - Object.keys(a.byTerm).length);
+  else rows = rows.slice().sort((a, b) => normalize(a.p.name).localeCompare(normalize(b.p.name), "ja"));
+
+  document.getElementById("gridCount").textContent = rows.length + "名" + (org ? " / " + org.league.name : "");
+  if (!rows.length) { body.innerHTML = '<div class="grid-empty">該当する選手はいません</div>'; return; }
+
+  const terms = [];
+  for (let t = minT; t <= maxT; t++) terms.push(t);
+  const shown = rows.slice(0, gridState.limit);
+  let html = '<div class="grid-scroll" id="gridScroll"><table class="league-grid"><thead><tr><th class="gname">選手</th>';
+  terms.forEach(t => {
+    const y = termToYear(orgId, t);
+    const sparse = t > dataLatest && !isFull(t);
+    html += '<th' + (sparse ? ' class="gsparse" title="この期は上位リーグなど一部のみ収録"' : '') + '><div class="gt">' + t + (sparse ? '*' : '') + '</div><div class="gy">' + (y > 1000 ? String(y).slice(2) : "") + '</div></th>';
+  });
+  html += '</tr></thead><tbody>';
+  shown.forEach(x => {
+    const n = normalize(x.p.name);
+    const mlMark = MLEAGUE_CURRENT.has(n) ? '<span class="gml cur" title="現役Mリーガー">M</span>' : MLEAGUE_FORMER.has(n) ? '<span class="gml" title="元Mリーガー">M</span>' : '';
+    html += '<tr><td class="gname" data-pid="' + escapeHtml(x.p.id) + '">' + mlMark + escapeHtml(x.p.name) + '</td>';
     terms.forEach(t => {
-      const y = termToYear(orgId, t);
-      html += '<th><div class="gt">' + t + '</div><div class="gy">' + (y > 1000 ? String(y).slice(2) : "") + '</div></th>';
+      const c = x.byTerm[t];
+      html += c ? '<td><span class="gc ' + c.cls + '" title="' + t + '期 ' + escapeHtml(c.tier) + '">' + escapeHtml(c.label) + '</span></td>' : '<td><span class="gc gc-none"></span></td>';
     });
-    html += '</tr></thead><tbody>';
-    shown.forEach(x => {
-      html += '<tr><td class="gname" data-pid="' + escapeHtml(x.p.id) + '">' + escapeHtml(x.p.name) + '</td>';
-      terms.forEach(t => {
-        const c = x.byTerm[t];
-        html += c ? '<td><span class="gc ' + c.cls + '" title="' + t + '期 ' + escapeHtml(c.tier) + '">' + escapeHtml(c.label) + '</span></td>' : '<td><span class="gc gc-none"></span></td>';
-      });
-      html += '</tr>';
-    });
-    html += '</tbody></table></div>';
-    if (rows.length > shown.length) html += '<button class="grid-more" id="gridMore">さらに表示（残り' + (rows.length - shown.length) + '名）</button>';
-    wrap.innerHTML = html;
-    const sc = document.getElementById("gridScroll");
-    sc.scrollLeft = sc.scrollWidth;
-  }
-
-  document.getElementById("gridSort").value = gridState.sort;
-  document.getElementById("gridSort").onchange = e => { gridState.sort = e.target.value; renderLeagueGrid(); };
-  document.getElementById("gridActive").onchange = e => { gridState.activeOnly = e.target.checked; gridState.limit = 200; renderLeagueGrid(); };
-  wrap.querySelectorAll(".grid-org-btn").forEach(b => b.onclick = () => { gridState.org = b.dataset.org; gridState.limit = 200; renderLeagueGrid(); });
+    html += '</tr>';
+  });
+  html += '</tbody></table></div>';
+  if (rows.length > shown.length) html += '<button class="grid-more" id="gridMore">さらに表示（残り' + (rows.length - shown.length) + '名）</button>';
+  if (terms.some(t => t > dataLatest && !isFull(t))) html += '<div class="grid-note">* の期は上位リーグなど一部の成績のみ収録（空欄は未収録の可能性があります）</div>';
+  body.innerHTML = html;
+  const sc = document.getElementById("gridScroll");
+  sc.scrollLeft = sc.scrollWidth;
   const more = document.getElementById("gridMore");
-  if (more) more.onclick = () => { gridState.limit += 200; renderLeagueGrid(); };
-  wrap.querySelectorAll("td.gname").forEach(td => td.onclick = () => {
+  if (more) more.onclick = () => { const top = sc.scrollTop, left = sc.scrollLeft; gridState.limit += 200; renderGridTable(); const s2 = document.getElementById("gridScroll"); s2.scrollTop = top; s2.scrollLeft = left; };
+  body.querySelectorAll("td.gname").forEach(td => td.onclick = () => {
     const p = DATA.players.find(x => x.id === td.dataset.pid);
     if (p) { closeLeagueGrid(); state.selectedId = p.id; renderList(); scrollToSelected(); renderDetail(p); }
   });
