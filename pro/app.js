@@ -1,5 +1,6 @@
 "use strict";
-const _INIT_ML = new URLSearchParams(location.search).get("ml"); // 起動直後に退避（後でURLが書き換わるため）
+const _INIT_PARAMS = new URLSearchParams(location.search); // 起動直後に退避（初回 renderList() がURLを書き換えるため）
+const _INIT_ML = _INIT_PARAMS.get("ml");
 // v2026-06-16w ティア別集計をスタックドバーで視覚化・org別トップ表示
 const DATA = window.MJ_DATA || { organizations: [], players: [] };
 const ORGS = {};
@@ -3422,6 +3423,11 @@ document.addEventListener("keydown", e => {
     }
   }
 });
+// 一覧状態を表すURLパラメータ（renderList が生成するもの）があれば、既定の絞り込み（Mリーグ現役）ではなく
+// URLの状態を優先する。mlc は URL に mlc=1 があるときだけ ON（下のIIFEで再適用）。
+if (["q","org","sort","mteams","mlc","mlf","ongoing","fav","yr","titled","pos"].some(k => _INIT_PARAMS.has(k))) {
+  state.mleagueC = false;
+}
 renderOrgFilter();
 renderList();
 
@@ -3430,7 +3436,7 @@ showPlaceholder();
 
 // URLパラメータで初期状態を設定（シェアリンク対応）
 (function() {
-  const params = new URLSearchParams(location.search);
+  const params = _INIT_PARAMS; // location.search は初回 renderList() で書き換わっているので退避値を使う
   // ?q=検索クエリ で検索を初期化
   const q = params.get("q");
   if (q) {
@@ -3475,7 +3481,11 @@ showPlaceholder();
   if (pid) {
     const p = DATA.players.find(x => x.id === pid || normalize(x.name) === pid);
     if (p) {
-      history.replaceState({ playerId: p.id }, "", location.search);
+      history.replaceState({ playerId: p.id }, "", "?p=" + encodeURIComponent(p.id));
+      // 既定の「Mリーグ現役」絞り込みで指定選手が一覧から隠れる場合は絞り込みを外す
+      if (state.mleagueC && !filteredPlayers().some(x => x.id === p.id)) {
+        state.mleagueC = false; renderOrgFilter();
+      }
       state.selectedId = p.id; renderList(); renderDetail(p);
     }
   }
@@ -3500,7 +3510,7 @@ if (window.innerWidth > 760 && !location.search) {
 }
 
 // --- 管理モード: ?admin=1 で最高リーグのcategory編集 ---
-if (new URLSearchParams(location.search).get("admin") === "1") {
+if (_INIT_PARAMS.get("admin") === "1") {
   (function() {
     const TOP_TIERS = { kyokai: "A1", renmei: "A1", saikouisen: "A1" };
     const edits = {};
