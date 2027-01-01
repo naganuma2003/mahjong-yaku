@@ -2413,6 +2413,10 @@ function renderProfile(p) {
     html += profileRow("プロ入会", proYearStr);
   }
   if (pf.org) html += profileRow("所属団体", pf.org);
+  if (pf.ki || pf.branch) {
+    const kb = [pf.ki ? pf.ki + "期生" : "", pf.branch || ""].filter(Boolean).join("・");
+    html += profileRow("入会期・支部", kb + ' <span style="color:var(--muted);font-size:11px">（連盟公式の成績集計より）</span>');
+  }
   if (pf.team) html += profileRow("Mリーグ", pf.team);
   if (pf.titles && pf.titles.length) {
     const badges = pf.titles.map(t => '<span class="title-badge">' + t + '</span>').join(" ");
