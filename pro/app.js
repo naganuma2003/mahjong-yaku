@@ -3728,7 +3728,7 @@ function calNext() { calState.month++; if (calState.month > 11) { calState.month
 function calToday() { const t = new Date(); calState.year = t.getFullYear(); calState.month = t.getMonth(); calState.selectedDate = null; renderCalendar(); }
 
 // === リーグ推移グリッド ===
-const gridState = { org: null, sort: "latest", activeOnly: true, limit: 200, ml: "all", team: "", tier: "", q: "", useListFilter: false };
+const gridState = { org: null, sort: "latest", activeOnly: true, limit: 200, ml: "all", titledOnly: false, team: "", tier: "", q: "", useListFilter: false };
 const GRID_TITLE = {
   renmei: { re: /第(\d+)期鳳凰位$/, mark: "鳳", results: ["鳳凰位"] },
   saikouisen: { re: /第(\d+)期最高位$/, mark: "最", results: ["最高位"] },
@@ -3761,7 +3761,32 @@ function openLeagueGrid() {
 }
 function closeLeagueGrid() { document.getElementById("gridOverlay").style.display = "none"; }
 
+const REST_RE = /^(休場|途中休場|休会|欠場)$/;
+const isRest = v => REST_RE.test(String(v || ""));
+const REST_CELL = tier => ({ label: "休", cls: "gc-rest", tier: tier || "休場" });
+// 歴代看板タイトル（鳳凰位・最高位・雀王・令昭位・将王）の獲得者か
+const _titledCache = new Map();
+let _kanbanWinners = null;
+function kanbanWinners() {
+  if (_kanbanWinners) return _kanbanWinners;
+  _kanbanWinners = new Set();
+  const K = new Set(["鳳凰位", "最高位", "雀王", "令昭位", "将王"]);
+  ((window.MJ_TITLE_HISTORY && window.MJ_TITLE_HISTORY.finals) || []).forEach(f => {
+    if (K.has(f.title) && f.status !== "ongoing" && f.entries && f.entries[0]) _kanbanWinners.add(normalize(f.entries[0].name));
+  });
+  return _kanbanWinners;
+}
+function isKanbanTitled(p) {
+  if (_titledCache.has(p.id)) return _titledCache.get(p.id);
+  let ok = kanbanWinners().has(normalize(p.name));
+  if (!ok) for (const r of p.records || []) { const t = GRID_TITLE[r.orgId || p.org]; if (t && t.results.includes(r.result) && (t.results[0] !== "優勝" || r.category !== "other")) { ok = true; break; } }
+  if (!ok) ok = ((p.profile && p.profile.titles) || []).some(s => Object.values(GRID_TITLE).some(t => t.re.test(s)));
+  _titledCache.set(p.id, ok);
+  return ok;
+}
 function gridCellInfo(p, r, orgId) {
+  if (isRest(r.result) && (!r.tier || isRest(r.tier) || r.tier === "-" || !r.halves)) return REST_CELL(r.tier && !isRest(r.tier) && r.tier !== "-" ? r.tier + " 休場" : "休場");
+  if (isRest(r.tier)) return REST_CELL("休場");
   const raw = (r.tier === "後期" || r.tier === "前期") ? r.result : r.tier;
   if (!raw || raw === "-") return null;
   const t = GRID_TITLE[orgId];
@@ -3804,10 +3829,11 @@ function renderGridToolbar() {
   html += '<select id="gridSort"><option value="latest">最新期のリーグ順</option><option value="best">最高到達順</option><option value="terms">在籍期数順</option><option value="name">名前順</option></select>';
   html += '<label class="grid-chk"><input type="checkbox" id="gridActive"' + (gridState.activeOnly ? ' checked' : '') + '> 現役のみ（最新期に在籍）</label>';
   if (HALF_ORGS.has(orgId)) html += '<label class="grid-chk"><input type="checkbox" id="gridHalf"' + (state.halfMode ? ' checked' : '') + ' onchange="toggleHalfMode()"> 前期/後期を分ける</label>';
+  html += '<label class="grid-chk"><input type="checkbox" id="gridTitled"' + (gridState.titledOnly ? ' checked' : '') + '> 歴代看板タイトル獲得者（鳳凰位・最高位・雀王・令昭位・将王）</label>';
   html += '<label class="grid-chk"><input type="checkbox" id="gridUseList"' + (gridState.useListFilter ? ' checked' : '') + '> 左の一覧の絞り込みも適用</label>';
   html += '<span class="grid-count" id="gridCount"></span>';
   html += '</div>';
-  html += '<div class="grid-note">選手名タップで詳細へ。<span class="gc-legend"><span class="gc gc-title">' + ((GRID_TITLE[orgId] || {}).mark || "冠") + '</span>タイトル獲得 <span class="gc tier-A gc-playoff">A1</span>決定戦進出 <span class="gc tier-A gc-s2">A2</span>数字が大きいほど淡色</span></div>';
+  html += '<div class="grid-note">選手名タップで詳細へ。<span class="gc-legend"><span class="gc gc-title">' + ((GRID_TITLE[orgId] || {}).mark || "冠") + '</span>タイトル獲得 <span class="gc tier-A gc-playoff">A1</span>決定戦進出 <span class="gc tier-A gc-s2">A2</span>数字が大きいほど淡色 <span class="gc gc-rest">休</span>休場</span></div>';
   html += '<div id="gridBody"></div>';
   wrap.innerHTML = html;
 
@@ -3820,6 +3846,7 @@ function renderGridToolbar() {
   $("gridTeam").onchange = e => { gridState.team = e.target.value; rerender(); };
   $("gridTier").onchange = e => { gridState.tier = e.target.value; rerender(); };
   $("gridActive").onchange = e => { gridState.activeOnly = e.target.checked; rerender(); };
+  $("gridTitled").onchange = e => { gridState.titledOnly = e.target.checked; rerender(); };
   $("gridUseList").onchange = e => { gridState.useListFilter = e.target.checked; rerender(); };
   $("gridQ").oninput = e => { gridState.q = e.target.value; rerender(); };
   wrap.querySelectorAll(".grid-org-btn").forEach(b => b.onclick = () => { gridState.org = b.dataset.org; gridState.limit = 200; renderGridToolbar(); });
@@ -3844,6 +3871,7 @@ function renderGridTable() {
   let minT = Infinity, maxT = -Infinity;
   source.forEach(p => {
     if (!gridMlMatch(p)) return;
+    if (gridState.titledOnly && !isKanbanTitled(p)) return;
     if (team && playerTeamStatus(normalize(p.name), team) === null) return;
     if (qTerms.length && !qTerms.every(q => normalize(p.name).includes(q))) return;
     const byTerm = {};
@@ -3900,6 +3928,7 @@ function renderGridTable() {
     const e = c.halves.find(x => x[0] === h);
     if (!e) return null;
     if (c.title && h === "後") return c;
+    if (isRest(e[1]) || isRest(e[2])) return REST_CELL((isRest(e[1]) ? "" : e[1] + " ") + h + "期 休場");
     const sub = (e[1].match(/(\d)$/) || [])[1];
     return { label: e[1].length > 3 ? e[1].slice(0, 3) : e[1], cls: tierClass(e[1]) + (sub && sub !== "1" ? " gc-s" + sub : ""), tier: e[1] + " " + h + "期 " + (e[2] || "") };
   };

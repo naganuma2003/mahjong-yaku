@@ -720,6 +720,7 @@ hr.section-divider {
 .gc-s2 { filter: brightness(1.2) saturate(0.85); }
 .gc-s3 { filter: brightness(1.4) saturate(0.7); }
 .gc-ongoing { opacity: 0.55; }
+.gc-rest { background: #9aa0a6; color: #fff; font-size: 13px; }
 .grid-more { display: block; margin: 10px auto; padding: 6px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--text); cursor: pointer; }
 @media (max-width: 760px) {
   #finalsBtn, #gridBtn, #calendarBtn, #mleagueBtn, #followersBtn { padding: 5px 10px; font-size: 13px; }
