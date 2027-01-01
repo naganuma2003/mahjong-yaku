@@ -3733,8 +3733,8 @@ const GRID_TITLE = {
   renmei: { re: /第(\d+)期鳳凰位$/, mark: "鳳", results: ["鳳凰位"] },
   saikouisen: { re: /第(\d+)期最高位$/, mark: "最", results: ["最高位"] },
   kyokai: { re: /第(\d+)期雀王$/, mark: "王", results: ["雀王"] },
-  rmu: { re: /^$/, mark: "優", results: ["優勝"] },
-  mu: { re: /^$/, mark: "優", results: ["優勝"] },
+  rmu: { re: /第(\d+)期令昭位$/, mark: "令", results: ["優勝", "令昭位"] },
+  mu: { re: /第(\d+)期将王$/, mark: "将", results: ["優勝", "将王"] },
 };
 const GRID_ML = [
   ["all", "すべて"], ["current", "現役Mリーガー"], ["former", "元Mリーガー"], ["ever", "Mリーグ経験者"],
