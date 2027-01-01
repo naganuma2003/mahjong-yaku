@@ -2446,7 +2446,7 @@ function profileRow(label, value) {
 function termToYear(orgId, term) {
   if (orgId === "renmei")     return 1983 + term; // 第1期=1984
   if (orgId === "saikouisen") return 1975 + term; // 第1期=1976
-  if (orgId === "kyokai")     return 2000 + term; // 第1期=2001
+  if (orgId === "kyokai")     return 2001 + term; // 第1期=2002（雀王戦 公式。第24期=2025年）
   if (orgId === "rmu")        return 2008 + term; // 第1期=2009（令昭位戦 公式）
   if (orgId === "mu")         return 2002 + term; // 第1期=2003
   return term;
