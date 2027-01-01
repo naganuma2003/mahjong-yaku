@@ -613,7 +613,7 @@ function fmtPoints(p) {
 function normalize(s) {
   // スペース除去 + カタカナ→ひらがな変換（どちらで検索しても一致するよう）
   return (s || "").replace(/\s|　/g, "")
-    .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+    .replace(/[ァ-ヴ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)); // ヵ・ヶ（松ヶ瀬など）は変換しない
 }
 
 // 選手が所属（または過去に所属）していた全団体IDを返す
