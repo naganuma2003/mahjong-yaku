@@ -870,3 +870,4 @@ html.force-dark .fn-seed { background: #3a3d48; color: #ccc; }
 }
 
 .gkanban { margin-left: 4px; font-size: 11px; font-weight: 700; color: #8e1b3a; }
+.grid-dir-btn { padding: 4px 10px; border: 1px solid var(--border, #ccc); border-radius: 6px; background: var(--card, #fff); color: inherit; cursor: pointer; font-size: 13px; }
