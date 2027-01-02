@@ -868,3 +868,5 @@ html.force-dark .fn-seed { background: #3a3d48; color: #ccc; }
   .profile-photo { width: 92px; margin-left: 10px; }
   .profile-photo img { width: 92px; height: 115px; }
 }
+
+.gkanban { margin-left: 4px; font-size: 11px; font-weight: 700; color: #8e1b3a; }

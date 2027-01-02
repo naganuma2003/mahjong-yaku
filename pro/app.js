@@ -3776,6 +3776,21 @@ function kanbanWinners() {
   });
   return _kanbanWinners;
 }
+// 看板タイトルの獲得回数と初獲得年（歴代決定戦データより）
+let _kanbanCount = null;
+function kanbanCount(p) {
+  if (!_kanbanCount) {
+    _kanbanCount = new Map();
+    const K = new Set(["鳳凰位", "最高位", "雀王", "令昭位", "将王"]);
+    ((window.MJ_TITLE_HISTORY && window.MJ_TITLE_HISTORY.finals) || []).forEach(f => {
+      if (!K.has(f.title) || f.status === "ongoing" || !f.entries || !f.entries[0]) return;
+      const n = normalize(f.entries[0].name), e = _kanbanCount.get(n) || { n: 0, first: 9999, list: [] };
+      e.n++; e.first = Math.min(e.first, f.year || 9999); e.list.push(f.title + (f.term ? "第" + f.term + "期" : ""));
+      _kanbanCount.set(n, e);
+    });
+  }
+  return _kanbanCount.get(normalize(p.name)) || { n: 0, first: 9999, list: [] };
+}
 function isKanbanTitled(p) {
   if (_titledCache.has(p.id)) return _titledCache.get(p.id);
   let ok = kanbanWinners().has(normalize(p.name));
@@ -3826,7 +3841,7 @@ function renderGridToolbar() {
   html += '<select id="gridTeam"><option value="">Mリーグチーム: すべて</option>' + MLEAGUE_TEAMS.map(t => '<option value="' + t.id + '">' + escapeHtml(t.name) + '</option>').join("") + '</select>';
   html += '</div><div class="grid-toolbar">';
   html += '<select id="gridTier"><option value="">最新リーグ: すべて</option>' + tiers.map(t => '<option value="' + escapeHtml(t) + '">' + escapeHtml(t) + '</option>').join("") + '</select>';
-  html += '<select id="gridSort"><option value="latest">最新期のリーグ順</option><option value="best">最高到達順</option><option value="terms">在籍期数順</option><option value="name">名前順</option></select>';
+  html += '<select id="gridSort"><option value="latest">最新期のリーグ順</option><option value="best">最高到達順</option><option value="kanban">看板タイトル獲得数順</option><option value="kanbanFirst">看板タイトル初獲得が早い順</option><option value="terms">在籍期数順</option><option value="name">名前順</option></select>';
   html += '<label class="grid-chk"><input type="checkbox" id="gridActive"' + (gridState.activeOnly ? ' checked' : '') + '> 現役のみ（最新期に在籍）</label>';
   if (HALF_ORGS.has(orgId)) html += '<label class="grid-chk"><input type="checkbox" id="gridHalf"' + (state.halfMode ? ' checked' : '') + ' onchange="toggleHalfMode()"> 前期/後期を分ける</label>';
   html += '<label class="grid-chk"><input type="checkbox" id="gridTitled"' + (gridState.titledOnly ? ' checked' : '') + '> 歴代看板タイトル獲得者（鳳凰位・最高位・雀王・令昭位・将王）</label>';
@@ -3910,6 +3925,8 @@ function renderGridTable() {
   const best = x => Math.min(...Object.values(x.byTerm).map(tierRank));
   if (gridState.sort === "latest") rows = rows.slice().sort((a, b) => { const la = lastOf(a), lb = lastOf(b); return la[0] - lb[0] || la[1] - lb[1] || best(a) - best(b); });
   else if (gridState.sort === "best") rows = rows.slice().sort((a, b) => best(a) - best(b) || Object.keys(b.byTerm).length - Object.keys(a.byTerm).length);
+  else if (gridState.sort === "kanban") rows = rows.slice().sort((a, b) => kanbanCount(b.p).n - kanbanCount(a.p).n || kanbanCount(a.p).first - kanbanCount(b.p).first || best(a) - best(b));
+  else if (gridState.sort === "kanbanFirst") rows = rows.slice().sort((a, b) => kanbanCount(a.p).first - kanbanCount(b.p).first || kanbanCount(b.p).n - kanbanCount(a.p).n);
   else if (gridState.sort === "terms") rows = rows.slice().sort((a, b) => Object.keys(b.byTerm).length - Object.keys(a.byTerm).length);
   else rows = rows.slice().sort((a, b) => normalize(a.p.name).localeCompare(normalize(b.p.name), "ja"));
 
@@ -3942,7 +3959,7 @@ function renderGridTable() {
   shown.forEach(x => {
     const n = normalize(x.p.name);
     const mlMark = MLEAGUE_CURRENT.has(n) ? '<span class="gml cur" title="現役Mリーガー">M</span>' : MLEAGUE_FORMER.has(n) ? '<span class="gml" title="元Mリーガー">M</span>' : '';
-    html += '<tr><td class="gname" data-pid="' + escapeHtml(x.p.id) + '">' + mlMark + escapeHtml(x.p.name) + (isDeceased(x.p) ? '<span class="deceased-mark">故</span>' : '') + '</td>';
+    html += '<tr><td class="gname" data-pid="' + escapeHtml(x.p.id) + '">' + mlMark + escapeHtml(x.p.name) + (function () { const k = kanbanCount(x.p); return k.n ? '<span class="gkanban" title="' + escapeHtml(k.list.join("・")) + '">×' + k.n + '</span>' : ''; })() + (isDeceased(x.p) ? '<span class="deceased-mark">故</span>' : '') + '</td>';
     cols.forEach(([t, h]) => {
       const c = x.byTerm[t] && halfCell(x.byTerm[t], h);
       html += c ? '<td><span class="gc ' + c.cls + '" title="' + t + '期 ' + escapeHtml(c.tier) + '">' + escapeHtml(c.label) + '</span></td>' : '<td><span class="gc gc-none"></span></td>';
