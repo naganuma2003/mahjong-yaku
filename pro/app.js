@@ -1424,7 +1424,7 @@ function renderList() {
     if (playoffCount) titleParts.push("決定戦" + playoffCount + "回");
     const allPtsRecs = (p.records || []).concat(p.wrecords || []).filter(r => !r.ongoing && r.points != null);
     if (allPtsRecs.length >= 2) {
-      const tot = allPtsRecs.reduce((s, r) => s + r.points, 0);
+      const tot = allPtsRecs.reduce((s, r) => s + (+r.points || 0), 0);
       titleParts.push("通算" + (tot >= 0 ? "+" : "") + tot.toFixed(1) + "pt");
     }
     if (titleParts.length) li.title = titleParts.join(" / ");
